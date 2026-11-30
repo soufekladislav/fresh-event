@@ -1,0 +1,44 @@
+name: Verify release package
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: none
+      - name: PHP and JavaScript checks
+        run: |
+          find includes -name '*.php' -print0 | xargs -0 -n 1 php -l
+          php -l fresh-event.php
+          find assets -name '*.js' -print0 | xargs -0 -n 1 node --check
+      - name: Verify exact release ZIP, version, checksum and source files
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, re, zipfile
+          root=pathlib.Path('.')
+          m=json.loads((root/'Download/manifest.json').read_text())
+          assert m['slug']=='fresh-event'
+          v=m['version']
+          p=root/'Download'/('fresh-event-'+v+'.zip')
+          assert m['package'].endswith('/'+p.name)
+          assert hashlib.sha256(p.read_bytes()).hexdigest()==m['sha256']
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              h=z.read('fresh-event/fresh-event.php').decode()
+              assert re.search(r'^\s*\*\s*Version:\s*'+re.escape(v)+r'\s*$',h,re.M)
+              for n in z.namelist():
+                  if n.endswith('/'): continue
+                  assert n.startswith('fresh-event/'),n
+                  relative=n.split('/',1)[1]
+                  assert (root/relative).read_bytes()==z.read(n),relative
+          print('Verified exact ZIP and source files:',v)
+          PY
