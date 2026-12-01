@@ -36,6 +36,7 @@ final class Fresh_Event_Activator {
 		$attendees = $wpdb->prefix . 'fresh_event_attendees';
 		$tickets   = $wpdb->prefix . 'fresh_event_tickets';
 		$payouts   = $wpdb->prefix . 'fresh_event_payouts';
+		$interests = $wpdb->prefix . 'fresh_event_interests';
 
 		dbDelta(
 			"CREATE TABLE {$attendees} (
@@ -104,6 +105,21 @@ final class Fresh_Event_Activator {
 			) {$charset};"
 		);
 
+        dbDelta(
+            "CREATE TABLE {$interests} (
+                id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+                event_id bigint(20) unsigned NOT NULL,
+                email varchar(190) NOT NULL,
+                purpose varchar(24) NOT NULL,
+                status varchar(24) NOT NULL DEFAULT 'pending',
+                token_hash char(64) NOT NULL,
+                created_at datetime NOT NULL,
+                verified_at datetime NULL,
+                PRIMARY KEY  (id),
+                UNIQUE KEY event_email_purpose (event_id,email,purpose),
+                KEY event_status (event_id,status)
+            ) {$charset};"
+        );
 	}
 
 	private static function install_role(): void {
@@ -260,6 +276,7 @@ final class Fresh_Event_Activator {
 	}
 
 	public static function deactivate(): void {
+		wp_clear_scheduled_hook( 'fresh_event_renew_recurrences' );
 		flush_rewrite_rules();
 	}
 }

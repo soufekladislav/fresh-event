@@ -38,6 +38,20 @@ final class Fresh_Event_Admin {
 		</style>
 		<p><label><input type="checkbox" name="fresh_event_enabled" value="yes" <?php checked( $enabled ); ?>> <strong><?php esc_html_e( 'Tento produkt je event', 'fresh-event' ); ?></strong></label></p>
 		<div class="fe-admin-grid">
+            <div class="fe-admin-wide"><label for="fe_participation">Režim události</label><select name="fresh_event_participation" id="fe_participation">
+                <option value="public" <?php selected( Fresh_Event_Community::mode( $post->ID ), 'public' ); ?>>Bezplatná veřejná – bez přihlášení</option>
+                <option value="registration" <?php selected( Fresh_Event_Community::mode( $post->ID ), 'registration' ); ?>>Bezplatná s přihlášením</option>
+                <option value="paid" <?php selected( Fresh_Event_Community::mode( $post->ID ), 'paid' ); ?>>Placená s registrací</option>
+            </select></div>
+            <div><label>Stav konání</label><select name="fresh_event_state">
+                <option value="confirmed" <?php selected( Fresh_Event_Community::state( $post->ID ), 'confirmed' ); ?>>Potvrzeno</option>
+                <option value="interest" <?php selected( Fresh_Event_Community::state( $post->ID ), 'interest' ); ?>>Zjišťujeme zájem</option>
+                <option value="cancelled" <?php selected( Fresh_Event_Community::state( $post->ID ), 'cancelled' ); ?>>Zrušeno</option>
+            </select></div>
+            <div><label>Minimální počet zájemců (pro potvrzení)</label><input type="number" min="1" name="fresh_event_min_interested" value="<?php echo esc_attr( max( 1, (int) get_post_meta( $post->ID, '_fresh_event_min_interested', true ) ) ); ?>"></div>
+            <div><label>Opakování</label><select name="fresh_event_recurrence"><option value="">Jednorázová akce</option><option value="weekly" <?php selected( get_post_meta( $post->ID, '_fresh_event_recurrence', true ), 'weekly' ); ?>>Každý týden</option></select></div>
+            <div><label>Opakovat do (včetně)</label><input type="date" name="fresh_event_repeat_until" value="<?php echo esc_attr( (string) get_post_meta( $post->ID, '_fresh_event_repeat_until', true ) ); ?>"></div>
+            <div class="fe-admin-wide"><label>Vynechané termíny (YYYY-MM-DD, oddělené čárkou)</label><input type="text" name="fresh_event_repeat_exceptions" value="<?php echo esc_attr( (string) get_post_meta( $post->ID, '_fresh_event_repeat_exceptions', true ) ); ?>"><p class="fe-note">Vynechání brání vytvoření nového výskytu. Již zveřejněný termín je nutné zrušit samostatně.</p></div>
 			<div><label for="fe_start"><?php esc_html_e( 'Začátek eventu', 'fresh-event' ); ?></label><input id="fe_start" type="datetime-local" name="fresh_event_start" value="<?php echo esc_attr( Fresh_Event_Helpers::mysql_to_input( (string) get_post_meta( $post->ID, '_fresh_event_start', true ) ) ); ?>"></div>
 			<div><label for="fe_end"><?php esc_html_e( 'Konec eventu', 'fresh-event' ); ?></label><input id="fe_end" type="datetime-local" name="fresh_event_end" value="<?php echo esc_attr( Fresh_Event_Helpers::mysql_to_input( (string) get_post_meta( $post->ID, '_fresh_event_end', true ) ) ); ?>"></div>
 			<div><label for="fe_registration_end"><?php esc_html_e( 'Konec registrace', 'fresh-event' ); ?></label><input id="fe_registration_end" type="datetime-local" name="fresh_event_registration_end" value="<?php echo esc_attr( Fresh_Event_Helpers::mysql_to_input( (string) get_post_meta( $post->ID, '_fresh_event_registration_end', true ) ) ); ?>"></div>
@@ -85,7 +99,23 @@ final class Fresh_Event_Admin {
 			return;
 		}
 
-		$fields = array(
+        $mode = isset( $_POST['fresh_event_participation'] ) ? sanitize_key( wp_unslash( $_POST['fresh_event_participation'] ) ) : Fresh_Event_Community::mode( $post_id );
+        if ( ! in_array( $mode, array( 'public', 'registration', 'paid' ), true ) ) { $mode = 'registration'; }
+        $old_state = Fresh_Event_Community::state( $post_id );
+        $previous_start = (string) get_post_meta( $post_id, '_fresh_event_start', true );
+        $previous_location = (string) get_post_meta( $post_id, '_fresh_event_location', true );
+        $state = isset( $_POST['fresh_event_state'] ) ? sanitize_key( wp_unslash( $_POST['fresh_event_state'] ) ) : $old_state;
+        if ( ! in_array( $state, array( 'interest', 'confirmed', 'cancelled' ), true ) ) { $state = 'confirmed'; }
+        update_post_meta( $post_id, '_fresh_event_participation', $mode );
+        update_post_meta( $post_id, '_fresh_event_state', $state );
+        update_post_meta( $post_id, '_fresh_event_min_interested', max( 1, absint( $_POST['fresh_event_min_interested'] ?? 1 ) ) );
+        $recurrence = isset( $_POST['fresh_event_recurrence'] ) && $_POST['fresh_event_recurrence'] === 'weekly' ? 'weekly' : '';
+        update_post_meta( $post_id, '_fresh_event_recurrence', $recurrence );
+        $until = sanitize_text_field( wp_unslash( $_POST['fresh_event_repeat_until'] ?? '' ) );
+        update_post_meta( $post_id, '_fresh_event_repeat_until', preg_match( '/^\d{4}-\d{2}-\d{2}$/', $until ) ? $until : '' );
+        $exceptions = sanitize_text_field( wp_unslash( $_POST['fresh_event_repeat_exceptions'] ?? '' ) );
+        update_post_meta( $post_id, '_fresh_event_repeat_exceptions', implode( ',', array_filter( array_map( 'trim', explode( ',', $exceptions ) ), static function ( $d ) { return (bool) preg_match( '/^\d{4}-\d{2}-\d{2}$/', $d ); } ) ) );
+        $fields = array(
 			'fresh_event_location'     => '_fresh_event_location',
 			'fresh_event_button_label' => '_fresh_event_button_label',
 			'fresh_event_difficulty'   => '_fresh_event_difficulty',
@@ -136,8 +166,15 @@ final class Fresh_Event_Admin {
 
 		$capacity = isset( $_POST['fresh_event_capacity'] ) ? max( 0, absint( $_POST['fresh_event_capacity'] ) ) : 0;
 		self::sync_capacity( $post_id, $capacity );
+        if ( $mode !== 'paid' ) {
+            $product = wc_get_product( $post_id );
+            if ( $product ) { $product->set_regular_price( '0' ); $product->set_price( '0' ); $product->save(); }
+        }
+        Fresh_Event_Community::notify_state( $post_id, $old_state, $state );
+        Fresh_Event_Community::notify_details( $post_id, $previous_start, $previous_location );
+        Fresh_Event_Recurrence::sync( $post_id );
 		update_post_meta( $post_id, '_virtual', 'yes' );
-		update_post_meta( $post_id, '_manage_stock', 'yes' );
+        update_post_meta( $post_id, '_manage_stock', $mode !== 'public' && $capacity > 0 ? 'yes' : 'no' );
 
 		if ( ! empty( $_FILES['fresh_event_ticket_template']['name'] ) ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -159,9 +196,10 @@ final class Fresh_Event_Admin {
 
 		update_post_meta( $product_id, '_fresh_event_capacity', $new_capacity );
 		update_post_meta( $product_id, '_virtual', 'yes' );
-		update_post_meta( $product_id, '_manage_stock', 'yes' );
+        $managed = Fresh_Event_Community::mode( $product_id ) !== 'public' && $new_capacity > 0;
+        update_post_meta( $product_id, '_manage_stock', $managed ? 'yes' : 'no' );
 		update_post_meta( $product_id, '_stock', wc_stock_amount( $new_stock ) );
-		update_post_meta( $product_id, '_stock_status', $new_stock > 0 ? 'instock' : 'outofstock' );
+		update_post_meta( $product_id, '_stock_status', ! $managed || $new_stock > 0 ? 'instock' : 'outofstock' );
 		wc_delete_product_transients( $product_id );
 	}
 

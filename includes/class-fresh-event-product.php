@@ -37,6 +37,8 @@ final class Fresh_Event_Product {
 		$elevation  = (string) get_post_meta( $id, '_fresh_event_elevation', true );
 		$capacity   = (int) get_post_meta( $id, '_fresh_event_capacity', true );
 		$available  = max( 0, (int) $product->get_stock_quantity() );
+        $mode = Fresh_Event_Community::mode( $id );
+        $state = Fresh_Event_Community::state( $id );
 		?>
 		<section class="fresh-event-details" aria-label="<?php esc_attr_e( 'Informace o eventu', 'fresh-event' ); ?>">
 			<h3><?php esc_html_e( 'Informace o eventu', 'fresh-event' ); ?></h3>
@@ -47,7 +49,9 @@ final class Fresh_Event_Product {
 				<?php if ( $difficulty ) : ?><div><dt><?php esc_html_e( 'Obtížnost', 'fresh-event' ); ?></dt><dd><?php echo esc_html( $difficulty ); ?></dd></div><?php endif; ?>
 				<?php if ( $distance ) : ?><div><dt><?php esc_html_e( 'Trasa', 'fresh-event' ); ?></dt><dd><?php echo esc_html( $distance ); ?></dd></div><?php endif; ?>
 				<?php if ( $elevation ) : ?><div><dt><?php esc_html_e( 'Převýšení', 'fresh-event' ); ?></dt><dd><?php echo esc_html( $elevation ); ?></dd></div><?php endif; ?>
-				<div><dt><?php esc_html_e( 'Volná místa', 'fresh-event' ); ?></dt><dd><?php echo esc_html( $available . ' / ' . $capacity ); ?></dd></div>
+                <?php if ( $mode !== 'public' && $capacity > 0 ) : ?><div><dt>Volná místa</dt><dd><?php echo esc_html( $available . ' / ' . $capacity ); ?></dd></div><?php endif; ?>
+                <?php if ( $mode === 'public' ) : ?><div><dt>Účast</dt><dd>Veřejná, bez registrace</dd></div><?php endif; ?>
+                <?php if ( $state !== 'confirmed' ) : ?><div><dt>Stav</dt><dd><?php echo esc_html( $state === 'interest' ? 'Zjišťujeme zájem' : 'Zrušeno' ); ?></dd></div><?php endif; ?>
 				<?php if ( $reg_end ) : ?><div><dt><?php esc_html_e( 'Registrace do', 'fresh-event' ); ?></dt><dd><?php echo esc_html( Fresh_Event_Helpers::format_datetime( $reg_end ) ); ?></dd></div><?php endif; ?>
 			</dl>
 		</section>
@@ -56,7 +60,7 @@ final class Fresh_Event_Product {
 
 	public static function attendee_fields(): void {
 		global $product;
-		if ( ! $product || ! Fresh_Event_Helpers::is_event( $product->get_id() ) || ! self::registration_open( $product->get_id() ) ) {
+		if ( ! $product || ! Fresh_Event_Helpers::is_event( $product->get_id() ) || ! self::registration_open( $product->get_id() ) || ! Fresh_Event_Community::is_registerable( $product->get_id() ) ) {
 			return;
 		}
 		$user = wp_get_current_user();
@@ -89,7 +93,7 @@ final class Fresh_Event_Product {
 	}
 
 	public static function is_purchasable( bool $purchasable, WC_Product $product ): bool {
-		if ( Fresh_Event_Helpers::is_event( $product->get_id() ) && ! self::registration_open( $product->get_id() ) ) {
+		if ( Fresh_Event_Helpers::is_event( $product->get_id() ) && ( ! self::registration_open( $product->get_id() ) || ! Fresh_Event_Community::is_registerable( $product->get_id() ) ) ) {
 			return false;
 		}
 		return $purchasable;
@@ -138,7 +142,7 @@ final class Fresh_Event_Product {
 			}
 		}
 
-		$query = new WP_Query( $query_args );
+        $query = new WP_Query( $query_args );
 		ob_start();
 		echo '<div class="fresh-events-grid">';
 		if ( ! $query->have_posts() ) {
@@ -156,7 +160,10 @@ final class Fresh_Event_Product {
 			$cat_terms  = get_the_terms( get_the_ID(), 'product_cat' );
 			$cat_slugs  = ( $cat_terms && ! is_wp_error( $cat_terms ) ) ? wp_list_pluck( $cat_terms, 'slug' ) : array();
 			?>
-			<article class="fresh-event-card" data-type="<?php echo esc_attr( (string) get_post_meta( get_the_ID(), '_fresh_event_type', true ) ); ?>" data-cat="<?php echo esc_attr( implode( ' ', $cat_slugs ) ); ?>"><a class="fresh-event-card-image" href="<?php the_permalink(); ?>"><?php echo get_the_post_thumbnail( get_the_ID(), 'medium_large' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a><div class="fresh-event-card-body"><span class="fresh-event-card-date"><?php echo esc_html( Fresh_Event_Helpers::format_datetime( $start ) ); ?></span><h3><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h3><?php if ( $location ) : ?><p><?php echo esc_html( $location ); ?></p><?php endif; ?><?php if ( $profile_id ) : ?><small><?php echo esc_html( sprintf( __( 'Pořádá: %s', 'fresh-event' ), get_the_title( $profile_id ) ) ); ?></small><?php endif; ?><div class="fresh-event-card-foot"><strong><?php echo wp_kses_post( $product->get_price_html() ); ?></strong><a class="button" href="<?php the_permalink(); ?>"><?php echo esc_html( self::button_text( __( 'Detail', 'fresh-event' ), $product ) ); ?></a></div></div></article>
+			<article class="fresh-event-card" data-type="<?php echo esc_attr( (string) get_post_meta( get_the_ID(), '_fresh_event_type', true ) ); ?>" data-cat="<?php echo esc_attr( implode( ' ', $cat_slugs ) ); ?>"><a class="fresh-event-card-image" href="<?php the_permalink(); ?>"><?php echo get_the_post_thumbnail( get_the_ID(), 'medium_large' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a><div class="fresh-event-card-body"><span class="fresh-event-card-date"><?php echo esc_html( Fresh_Event_Helpers::format_datetime( $start ) ); ?></span><h3><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h3><?php if ( $location ) : ?><p><?php echo esc_html( $location ); ?></p><?php endif; ?><?php if ( $profile_id ) : ?><small><?php echo esc_html( sprintf( __( 'Pořádá: %s', 'fresh-event' ), get_the_title( $profile_id ) ) ); ?></small><?php endif; ?>
+            <?php $mode = Fresh_Event_Community::mode( get_the_ID() ); $state = Fresh_Event_Community::state( get_the_ID() ); ?>
+            <p class="fe-event-state"><?php echo esc_html( $state === 'interest' ? 'Zjišťujeme zájem' : ( $state === 'cancelled' ? 'Zrušeno' : ( $mode === 'public' ? 'Veřejná akce · bez přihlášení' : ( $mode === 'paid' ? 'Placená akce' : 'Bezplatná · s přihlášením' ) ) ) ); ?></p>
+            <div class="fresh-event-card-foot"><strong><?php echo $mode === 'paid' ? wp_kses_post( $product->get_price_html() ) : 'Zdarma'; ?></strong><a class="button" href="<?php the_permalink(); ?>"><?php echo esc_html( $state === 'cancelled' ? 'Detail zrušení' : ( $state === 'interest' ? 'Mám zájem' : ( $mode === 'public' ? 'Pojď s námi' : 'Přihlásit se' ) ) ); ?></a></div></div></article>
 			<?php
 		}
 		echo '</div>';
