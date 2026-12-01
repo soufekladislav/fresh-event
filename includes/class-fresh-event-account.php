@@ -154,6 +154,8 @@ final class Fresh_Event_Account {
         $mode = $is_free ? ( isset( $_POST['event_participation'] ) && $_POST['event_participation'] === 'public' ? 'public' : 'registration' ) : 'paid';
         $old_mode = $event_id ? Fresh_Event_Community::mode( $event_id ) : '';
         $old_state = $event_id ? Fresh_Event_Community::state( $event_id ) : 'confirmed';
+        $previous_start = $event_id ? (string) get_post_meta( $event_id, '_fresh_event_start', true ) : '';
+        $previous_location = $event_id ? (string) get_post_meta( $event_id, '_fresh_event_location', true ) : '';
         if ( $event_id && get_post_status( $event_id ) === 'publish' && !current_user_can( 'manage_woocommerce' ) && $mode !== $old_mode ) {
             wc_add_notice( 'U již zveřejněné akce nelze měnit režim účasti. Kontaktujte administrátora.', 'error' ); return;
         }
@@ -273,6 +275,7 @@ final class Fresh_Event_Account {
 		self::handle_upload( 'event_ticket_template', $event_id, false );
         self::handle_gallery_uploads( $event_id );
         Fresh_Event_Community::notify_state( $event_id, $old_state, $state );
+        Fresh_Event_Community::notify_details( $event_id, $previous_start, $previous_location );
         Fresh_Event_Recurrence::sync( $event_id );
 
 		if (!in_array('fresh_event_organizer',(array)$user->roles,true) && !user_can($user,'manage_woocommerce'))$user->add_role('fresh_event_organizer');
