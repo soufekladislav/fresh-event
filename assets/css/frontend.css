@@ -368,3 +368,12 @@
   .fe-browser .fe-browser-heading{flex-direction:column;align-items:flex-start}
   .fe-detail-facts>div{gap:10px}.fe-detail-facts dt{flex-basis:68px}
 }
+
+
+/* Native WooCommerce gallery for event product Elementor details. */
+.fe-detail-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;width:100%;margin:12px 0 24px}
+.fe-detail-gallery-item{display:block;position:relative;overflow:hidden;border-radius:16px;aspect-ratio:4/3;background:#f2f2ef}
+.fe-detail-gallery-item:first-child{grid-column:span 2;aspect-ratio:16/9}
+.fe-detail-gallery-item img{display:block;width:100%!important;height:100%!important;object-fit:cover!important;transition:transform .2s}
+.fe-detail-gallery-item:hover img{transform:scale(1.025)}
+@media(max-width:767px){.fe-detail-gallery{gap:7px}.fe-detail-gallery-item{border-radius:11px}}
