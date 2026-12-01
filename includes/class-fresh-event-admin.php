@@ -102,6 +102,8 @@ final class Fresh_Event_Admin {
         $mode = isset( $_POST['fresh_event_participation'] ) ? sanitize_key( wp_unslash( $_POST['fresh_event_participation'] ) ) : Fresh_Event_Community::mode( $post_id );
         if ( ! in_array( $mode, array( 'public', 'registration', 'paid' ), true ) ) { $mode = 'registration'; }
         $old_state = Fresh_Event_Community::state( $post_id );
+        $previous_start = (string) get_post_meta( $post_id, '_fresh_event_start', true );
+        $previous_location = (string) get_post_meta( $post_id, '_fresh_event_location', true );
         $state = isset( $_POST['fresh_event_state'] ) ? sanitize_key( wp_unslash( $_POST['fresh_event_state'] ) ) : $old_state;
         if ( ! in_array( $state, array( 'interest', 'confirmed', 'cancelled' ), true ) ) { $state = 'confirmed'; }
         update_post_meta( $post_id, '_fresh_event_participation', $mode );
@@ -169,6 +171,7 @@ final class Fresh_Event_Admin {
             if ( $product ) { $product->set_regular_price( '0' ); $product->set_price( '0' ); $product->save(); }
         }
         Fresh_Event_Community::notify_state( $post_id, $old_state, $state );
+        Fresh_Event_Community::notify_details( $post_id, $previous_start, $previous_location );
         Fresh_Event_Recurrence::sync( $post_id );
 		update_post_meta( $post_id, '_virtual', 'yes' );
         update_post_meta( $post_id, '_manage_stock', $mode !== 'public' && $capacity > 0 ? 'yes' : 'no' );
