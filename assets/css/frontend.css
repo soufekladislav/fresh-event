@@ -272,3 +272,99 @@
     .fresh-events-grid .fe-event-multiday{bottom:12px;left:12px}
     .fresh-events-grid .fresh-event-card-foot{margin-top:7px!important}
 }
+
+
+/* 0.3.5 – first-party filter UX and event detail widgets (Elementor independent). */
+.fe-browser{font-family:Poppins,Arial,sans-serif}
+.fe-browser .fe-browser-toolbar{
+  display:grid;grid-template-columns:minmax(220px,1.7fr) minmax(160px,1.05fr) minmax(150px,.95fr) auto;
+  align-items:end;gap:12px;padding:17px;margin:0 0 15px;
+  background:#fff;border:1px solid #e6e6e3;border-radius:20px;
+}
+.fe-browser .fe-browser-toolbar label{display:block;color:#44444a;font:750 12px/1.3 Poppins,Arial,sans-serif;margin:0 0 7px}
+.fe-browser .fe-browser-toolbar input,
+.fe-browser .fe-browser-toolbar select{
+  box-sizing:border-box;min-width:0;width:100%;max-width:none;min-height:44px;
+  margin:0;padding:9px 13px;border:1px solid #dadada!important;
+  border-radius:12px;background:#fafafa!important;color:#252525;
+  font:600 13px/1.5 Poppins,Arial,sans-serif;box-shadow:none!important;
+}
+.fe-browser .fe-browser-actions{display:flex;align-items:stretch;gap:7px}
+.fe-browser .fe-browser-actions button{
+  min-height:44px;margin:0;padding:10px 14px;border:0;border-radius:12px;
+  cursor:pointer;font:800 12px/1.3 Poppins,Arial,sans-serif;
+}
+.fe-browser .fe-browser-submit{background:#e5175d;color:#fff}
+.fe-browser .fe-browser-submit:hover{background:#17171b}
+.fe-browser .fe-browser-reset{background:#efefed;color:#26262a}
+.fe-browser .fe-browser-reset:hover{background:#dededb}
+.fe-browser .fe-browser-actions button[hidden],.fe-browser .fe-browser-empty[hidden]{display:none!important}
+.fe-browser .fe-browser-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin:0 0 22px;color:#44444a;font:700 12px/1.4 Poppins,Arial,sans-serif;
+}
+.fe-browser .fe-browser-heading small{font-size:11px;color:#707078}
+.fe-browser .fresh-event-card[hidden]{display:none!important}
+.fe-browser .fe-browser-empty{
+  padding:35px 20px;text-align:center;border:1px dashed #d1d1cb;
+  background:#fff;border-radius:18px;color:#707078;
+}
+.fe-browser .fe-browser-empty strong{display:block;color:#17171b;font-size:17px}
+.fe-browser .fe-browser-empty a{
+  display:inline-flex;margin-top:8px;padding:10px 16px;
+  border-radius:999px;background:#e5175d;color:#fff;text-decoration:none;font-weight:800;
+}
+.fe-browser .fe-browser-toolbar input:focus-visible,
+.fe-browser .fe-browser-toolbar select:focus-visible,
+.fe-browser button:focus-visible{outline:2px solid #9ec415;outline-offset:2px}
+
+.fe-capacity{
+  display:block;margin:10px 0 20px;padding:13px 15px;
+  border:1px solid #e2e8d8;border-radius:12px;background:#f4f9ea;
+  color:#45620e;font:650 13px/1.5 Poppins,Arial,sans-serif;
+}
+.fe-capacity strong{color:#314c04}
+.fe-capacity--closed{color:#9e1d3c;background:#fff0f2;border-color:#f6d5dc}
+.fe-detail-facts{margin:0;padding:0}
+.fe-detail-facts>div{
+  display:flex;align-items:baseline;gap:16px;
+  padding:12px 0;border-bottom:1px solid #e8e8e5;
+}
+.fe-detail-facts>div:last-child{border-bottom:0}
+.fe-detail-facts dt{flex:0 0 78px;font:800 13px/1.45 Poppins,Arial,sans-serif;color:#333}
+.fe-detail-facts dd{margin:0;font:650 13px/1.5 Poppins,Arial,sans-serif;color:#34343b}
+.fe-detail-facts a{color:#e5175d;text-decoration:underline}
+.fe-detail-date-warning{margin:15px 0;padding:10px 13px;background:#fff3ce;color:#7a5100;border-radius:8px}
+.fe-detail-organizer{padding:16px 0;margin:16px 0;border-top:1px solid #e8e8e5}
+.fe-detail-organizer h3{margin:0 0 10px;font:800 16px/1.4 Poppins,Arial,sans-serif;color:#17171b}
+.fe-detail-organizer .fe-community-organizer{margin:0}
+.fe-community-organizer img,
+.fe-community-organizer-avatar,
+.fe-community-organizer--compact img,
+.fe-community-organizer--detail img{
+  box-sizing:border-box!important;flex:0 0 auto!important;
+  aspect-ratio:1/1;border-radius:50%!important;object-fit:cover!important;
+  overflow:hidden!important;background:#f1f5e8;
+}
+.fe-detail-organizer img,.fe-detail-organizer .fe-community-organizer-avatar{width:52px!important;height:52px!important}
+.fresh-events-grid .fe-community-organizer img,
+.fresh-events-grid .fe-community-organizer-avatar{width:38px!important;height:38px!important}
+.fe-registration .cart{display:block}
+.fe-registration .fresh-event-attendees{margin:12px 0 20px}
+.fe-registration .fresh-event-attendee{border:0;background:#f7f7f5}
+.fe-registration .fresh-event-grid label{font-size:12px}
+.fe-registration form.cart .single_add_to_cart_button{background:#e5175d!important;border-radius:999px!important;color:#fff!important}
+.fe-event-closed{padding:15px;border-radius:12px;background:#fff0f2;color:#8a1b37}
+
+@media(max-width:1024px){
+  .fe-browser .fe-browser-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fe-browser .fe-browser-search{grid-column:span 2}
+  .fe-browser .fe-browser-actions{grid-column:span 2}
+}
+@media(max-width:767px){
+  .fe-browser .fe-browser-toolbar{grid-template-columns:1fr;padding:14px;gap:12px;border-radius:16px}
+  .fe-browser .fe-browser-search,.fe-browser .fe-browser-actions{grid-column:auto}
+  .fe-browser .fe-browser-actions button{flex:1}
+  .fe-browser .fe-browser-heading{flex-direction:column;align-items:flex-start}
+  .fe-detail-facts>div{gap:10px}.fe-detail-facts dt{flex-basis:68px}
+}
