@@ -38,6 +38,7 @@ final class Fresh_Event_UI {
      * GET submit remains functional without JavaScript; JS instant-filters current page.
      */
     public static function browser_shortcode( array $atts ): string {
+        wp_enqueue_script( 'fresh-event-browser', FRESH_EVENT_URL . 'assets/js/event-browser.js', array(), FRESH_EVENT_VERSION, true );
         $atts = shortcode_atts( array( 'limit' => 100 ), $atts, 'fresh_event_browser' );
         $limit = max( 1, min( 100, absint( $atts['limit'] ) ) );
         $search = self::param( 'fe_search' );
