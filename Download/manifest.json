@@ -2,6 +2,6 @@
   "slug": "fresh-event",
   "version": "0.3.3",
   "package": "https://www.freshcrackers.cz/wp-content/uploads/fresh-crackers/fresh-event/fresh-event-0.3.3.zip",
-  "sha256": "d98f003eba561cb639b77dd9470fcdc0c6cd93d85df95bcace4f2bfe4393e8a5",
+  "sha256": "c90fde0ff60c0bd8d46cfa86f4e0f0924584393ad3c0af06df5207c5431ae364",
   "changelog": "Oprava responzivního zobrazení přehledu eventů v Elementor archivech a správné načítání stylů na produktových kategoriích."
 }
