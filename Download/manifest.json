@@ -2,6 +2,6 @@
   "slug": "fresh-event",
   "version": "0.3.1",
   "package": "https://www.freshcrackers.cz/wp-content/uploads/fresh-crackers/fresh-event/fresh-event-0.3.1.zip",
-  "sha256": "b310ad7f6450d0445045148a29724f3e9a34843f104a9c09a973f5a5fbbfcd29",
+  "sha256": "00238d590d2d9a407b40e04d969df7a744b800a5d916b1773fed02158313ea10",
   "changelog": "Samostatný administrační přehled eventů, výběr kategorie a stavů, řazení podle termínu a přímá správa produktových událostí."
 }
