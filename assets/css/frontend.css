@@ -196,3 +196,6 @@
     .fresh-events-grid .fresh-event-card {transition:none!important}
     .fresh-events-grid .fresh-event-card:hover {transform:none!important}
 }
+
+/* The Elementor section itself owns #eventy, so ".ar-events-page #eventy" won't match. */
+#eventy.ar-events-page {scroll-margin-top:105px}
