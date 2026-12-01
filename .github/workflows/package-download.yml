@@ -1,0 +1,78 @@
+name: Package Fresh Event 0.3.0 for Download
+
+on:
+  push:
+    branches:
+      - feature/community-events-calendar-20261201
+    paths-ignore:
+      - "Download/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+      - name: Validate PHP and JavaScript
+        run: |
+          set -e
+          find includes -name '*.php' -print0 | xargs -0 -n1 php -l
+          php -l fresh-event.php
+          find assets -name '*.js' -print0 | xargs -0 -n1 node --check
+          php tests/test-community-modes.php
+      - name: Create exact 0.3.0 ZIP and matching JSON manifest
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, re, zipfile
+
+          root=pathlib.Path('.')
+          version='0.3.0'
+          header=(root/'fresh-event.php').read_text(encoding='utf-8')
+          readme=(root/'readme.txt').read_text(encoding='utf-8')
+          assert re.search(r'^\s*\*\s*Version:\s*'+version+r'\s*$',header,re.M), 'Wrong PHP plugin version'
+          assert re.search(r'^Stable tag:\s*'+version+r'\s*$',readme,re.M), 'Wrong readme stable tag'
+          files=[root/p for p in ['fresh-event.php','index.php','readme.txt','THIRD-PARTY-NOTICES.txt']]
+          for folder in ('includes','assets','templates'):
+              files.extend(p for p in (root/folder).rglob('*') if p.is_file())
+          target=root/'Download'/('fresh-event-'+version+'.zip')
+          target.parent.mkdir(exist_ok=True)
+          with zipfile.ZipFile(target,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as output:
+              for src in sorted(files):
+                  info=zipfile.ZipInfo('fresh-event/'+src.as_posix(),date_time=(2026,12,1,0,0,0))
+                  info.compress_type=zipfile.ZIP_DEFLATED
+                  info.external_attr=(0o644 << 16)
+                  output.writestr(info,src.read_bytes(),compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
+          with zipfile.ZipFile(target) as z:
+              assert z.testzip() is None
+              assert z.read('fresh-event/fresh-event.php')==header.encode()
+              assert z.read('fresh-event/readme.txt')==readme.encode()
+              for src in files:
+                  assert z.read('fresh-event/'+src.as_posix())==src.read_bytes(), src
+          manifest={
+              'slug':'fresh-event',
+              'version':version,
+              'package':'https://www.freshcrackers.cz/wp-content/uploads/fresh-crackers/fresh-event/'+target.name,
+              'sha256':hashlib.sha256(target.read_bytes()).hexdigest(),
+              'changelog':'Veřejné a registrované bezplatné eventy, automatická publikace, týdenní opakování, potvrzení zájmu, e-mailové kontakty a přehlednější kalendář.'
+          }
+          (root/'Download'/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('Wrote',target,'SHA-256',manifest['sha256'])
+          PY
+      - name: Commit both release files to this branch
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Download/fresh-event-0.3.0.zip Download/manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "build: bundle Fresh Event 0.3.0 ZIP and SHA-256 manifest"
+            git push origin HEAD:feature/community-events-calendar-20261201
+          fi
