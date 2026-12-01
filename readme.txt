@@ -3,7 +3,7 @@ Contributors: freshonline
 Tags: woocommerce, events, tickets, registrations, start list
 Requires at least: 6.5
 Requires PHP: 8.0
-Stable tag: 0.3.2
+Stable tag: 0.3.3
 License: GPLv2 or later
 
 Fresh Event rozšiřuje WooCommerce o frontendové vkládání eventů, registrace účastníků,
@@ -174,3 +174,9 @@ Instalace: aktualizace stávajícího pluginu, beze změny názvu adresáře. Ne
 * Filtr Neaktuální (proběhlé + archiv) a Archiv bez termínu.
 * Alternativní historické slugs produktové kategorie Eventy při chybějícím explicitním nastavení.
 * Bez mazání či automatických úprav původních produktů a jejich termínů.
+
+
+= 0.3.3 =
+* Oprava stylů shortcodu `[fresh_events]` v archivech WooCommerce produktových kategorií a Elementor šablonách.
+* Kompaktní řádkové karty na desktopu, přehledné mobilní karty s fotografií a výrazným tlačítkem.
+* Oddělené načítání CSS od skriptu formulářů, bez změny registračních dat.
