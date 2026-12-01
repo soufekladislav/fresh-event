@@ -15,8 +15,12 @@ final class Fresh_Event_Product {
 	}
 
 	public static function assets(): void {
+		// The [fresh_events] shortcode is used by Elementor product-category archives.
+		// Those screens are not is_product(), is_page() or is_account_page().
+		// Load the small shared stylesheet on all front-end requests so shortcode cards
+		// never become unstyled when placed inside a taxonomy/archive template.
+		wp_enqueue_style( 'fresh-event', FRESH_EVENT_URL . 'assets/css/frontend.css', array(), FRESH_EVENT_VERSION );
 		if ( is_product() || is_account_page() || is_page() ) {
-			wp_enqueue_style( 'fresh-event', FRESH_EVENT_URL . 'assets/css/frontend.css', array(), FRESH_EVENT_VERSION );
 			wp_enqueue_script( 'fresh-event', FRESH_EVENT_URL . 'assets/js/frontend.js', array(), FRESH_EVENT_VERSION, true );
 		}
 	}
