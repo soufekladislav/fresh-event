@@ -168,9 +168,32 @@ final class Fresh_Event_Product {
                 array( 'key' => '_fresh_event_enabled', 'value' => 'yes' ),
                 'start_clause' => array(
                     'key' => '_fresh_event_start',
-                    'value' => current_datetime()->format( 'Y-m-d H:i:s' ),
-                    'compare' => '>=',
+                    'compare' => 'EXISTS',
                     'type' => 'DATETIME',
+                ),
+                array(
+                    'relation' => 'OR',
+                    array(
+                        'key' => '_fresh_event_start',
+                        'value' => current_datetime()->format( 'Y-m-d H:i:s' ),
+                        'compare' => '>=',
+                        'type' => 'DATETIME',
+                    ),
+                    array(
+                        'relation' => 'AND',
+                        array(
+                            'key' => '_fresh_event_start',
+                            'value' => current_datetime()->format( 'Y-m-d H:i:s' ),
+                            'compare' => '<',
+                            'type' => 'DATETIME',
+                        ),
+                        array(
+                            'key' => '_fresh_event_end',
+                            'value' => current_datetime()->format( 'Y-m-d H:i:s' ),
+                            'compare' => '>=',
+                            'type' => 'DATETIME',
+                        ),
+                    ),
                 ),
             ),
             'orderby' => array( 'start_clause' => 'ASC' ),
