@@ -94,6 +94,14 @@ final class Fresh_Event_Admin_Overview {
         } elseif ( $range === 'past' ) {
             $meta[] = array( 'key' => '_fresh_event_start', 'value' => $today, 'compare' => '<', 'type' => 'DATETIME' );
         }
+        if ( $range === 'all' ) {
+            // Include unfinished drafts without a date; they must never disappear from the admin list.
+            $meta[] = array(
+                'relation' => 'OR',
+                'start_clause' => array( 'key' => '_fresh_event_start', 'compare' => 'EXISTS' ),
+                array( 'key' => '_fresh_event_start', 'compare' => 'NOT EXISTS' ),
+            );
+        }
         if ( in_array( $status, array( 'interest', 'confirmed', 'cancelled' ), true ) ) {
             if ( $status !== 'confirmed' ) {
                 $meta[] = array( 'key' => '_fresh_event_state', 'value' => $status );
@@ -123,6 +131,10 @@ final class Fresh_Event_Admin_Overview {
                 'taxonomy' => 'product_cat', 'field' => 'term_id',
                 'terms' => array( $selected_category ), 'include_children' => true,
             ) );
+        }
+        if ( $range === 'all' ) {
+            unset( $args['meta_key'] );
+            $args['orderby'] = array( 'start_clause' => $order, 'date' => 'DESC' );
         }
         $query = new WP_Query( $args );
         $new_url = admin_url( 'post-new.php?post_type=product&fresh_event_new=1' );
