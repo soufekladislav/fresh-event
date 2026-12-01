@@ -36,7 +36,7 @@ final class Fresh_Event_Admin {
 		<style>
 			.fe-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(220px,1fr));gap:16px}.fe-admin-grid label{display:block;font-weight:600;margin-bottom:5px}.fe-admin-grid input,.fe-admin-grid select{width:100%}.fe-admin-wide{grid-column:1/-1}.fe-note{color:#646970;margin:4px 0 0}@media(max-width:782px){.fe-admin-grid{grid-template-columns:1fr}}
 		</style>
-		<p><label><input type="checkbox" name="fresh_event_enabled" value="yes" <?php checked( $enabled ); ?>> <strong><?php esc_html_e( 'Tento produkt je event', 'fresh-event' ); ?></strong></label></p>
+		<p><label><input type="checkbox" name="fresh_event_enabled" value="yes" <?php checked( $enabled || ( isset( $_GET['fresh_event_new'] ) && $_GET['fresh_event_new'] === '1' ) ); ?>> <strong><?php esc_html_e( 'Tento produkt je event', 'fresh-event' ); ?></strong></label></p>
 		<div class="fe-admin-grid">
             <div class="fe-admin-wide"><label for="fe_participation">Režim události</label><select name="fresh_event_participation" id="fe_participation">
                 <option value="public" <?php selected( Fresh_Event_Community::mode( $post->ID ), 'public' ); ?>>Bezplatná veřejná – bez přihlášení</option>
@@ -203,24 +203,14 @@ final class Fresh_Event_Admin {
 		wc_delete_product_transients( $product_id );
 	}
 
-	public static function admin_menu(): void {
-		add_submenu_page(
-			'woocommerce',
-			__( 'Účastníci eventů', 'fresh-event' ),
-			__( 'Účastníci eventů', 'fresh-event' ),
-			'manage_woocommerce',
-			'fresh-event-attendees',
-			array( __CLASS__, 'render_attendees_page' )
-		);
-		add_submenu_page(
-			'woocommerce',
-			__( 'Fresh Event – nastavení', 'fresh-event' ),
-			__( 'Fresh Event', 'fresh-event' ),
-			'manage_woocommerce',
-			'fresh-event-settings',
-			array( __CLASS__, 'render_settings_page' )
-		);
-	}
+
+    /**
+     * Menu is registered centrally by Fresh_Event_Admin_Overview.
+     * Keep this hook method for backward compatibility with extensions.
+     */
+    public static function admin_menu(): void {
+        // Intentionally empty – avoids duplicate WooCommerce menu entries.
+    }
 
 	public static function register_settings(): void {
 		register_setting(
