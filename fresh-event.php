@@ -3,7 +3,7 @@
  * Plugin Name: Fresh Event
  * Plugin URI:  https://www.freshcrackers.cz/
  * Description: Frontendové vkládání eventů, registrace přes WooCommerce, startovní listiny a unikátní vstupenky.
- * Version:     0.3.4
+ * Version:     0.3.5
  * Author:      Fresh Online
  * Author URI:  https://www.freshcrackers.cz/
  * Text Domain: fresh-event
@@ -22,7 +22,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FRESH_EVENT_VERSION', '0.3.4' );
+define( 'FRESH_EVENT_VERSION', '0.3.5' );
 define( 'FRESH_EVENT_FILE', __FILE__ );
 define( 'FRESH_EVENT_PATH', plugin_dir_path( __FILE__ ) );
 define( 'FRESH_EVENT_URL', plugin_dir_url( __FILE__ ) );
