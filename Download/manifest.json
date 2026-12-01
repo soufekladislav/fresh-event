@@ -1,7 +1,7 @@
 {
   "slug": "fresh-event",
-  "version": "0.2.1",
-  "package": "https://www.freshcrackers.cz/wp-content/uploads/fresh-crackers/fresh-event/fresh-event-0.2.1.zip",
-  "sha256": "efc8430483ef80f82aa7842511b966ba1b66b21de9eb4e5976180aa8cdb58a7d",
-  "changelog": "Koncepty, administrace eventů, oprava košíku a aktualizační klient. Testovací vydání – před produkcí ověřit."
+  "version": "0.3.0",
+  "package": "https://www.freshcrackers.cz/wp-content/uploads/fresh-crackers/fresh-event/fresh-event-0.3.0.zip",
+  "sha256": "9f8d72269ab0863a331fd68635bf33f0b85e858fd64f0bebcb9d374ab2a8d2a6",
+  "changelog": "Veřejné a registrované bezplatné eventy, automatická publikace, týdenní opakování, potvrzení zájmu, e-mailové kontakty a přehlednější kalendář."
 }
