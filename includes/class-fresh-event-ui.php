@@ -14,6 +14,7 @@ final class Fresh_Event_UI {
         add_shortcode( 'fresh_event_organizer', array( __CLASS__, 'organizer_shortcode' ) );
         add_shortcode( 'fresh_event_facts', array( __CLASS__, 'facts_shortcode' ) );
         add_shortcode( 'fresh_event_registration', array( __CLASS__, 'registration_shortcode' ) );
+        add_shortcode( 'fresh_event_gallery', array( __CLASS__, 'gallery_shortcode' ) );
     }
 
     private static function param( string $name ): string {
@@ -177,6 +178,33 @@ final class Fresh_Event_UI {
         if ( $invalid_end && current_user_can( 'manage_woocommerce' ) ) {
             echo '<p class="fe-detail-date-warning">Upozornění pro správce: konec události je před začátkem. Opravte termín v administraci Fresh Event.</p>';
         }
+        return (string) ob_get_clean();
+    }
+
+    /** Existing WooCommerce media only: featured photograph followed by all gallery images. */
+    public static function gallery_shortcode(): string {
+        $id = self::product_id();
+        if ( ! $id ) { return ''; }
+        $product = wc_get_product( $id );
+        if ( ! $product ) { return ''; }
+        $images = array_unique( array_filter( array_merge(
+            array( get_post_thumbnail_id( $id ) ),
+            $product->get_gallery_image_ids()
+        ) ) );
+        if ( ! $images ) { return ''; }
+        ob_start();
+        ?>
+        <div class="fe-detail-gallery" aria-label="Fotogalerie události">
+            <?php foreach ( $images as $image_id ) :
+                $full_url = wp_get_attachment_image_url( $image_id, 'full' );
+                if ( ! $full_url ) { continue; }
+                ?>
+                <a class="fe-detail-gallery-item" href="<?php echo esc_url( $full_url ); ?>" target="_blank" rel="noopener noreferrer" data-elementor-open-lightbox="yes" data-elementor-lightbox-slideshow="<?php echo esc_attr( 'fresh-event-' . $id ); ?>">
+                    <?php echo wp_get_attachment_image( $image_id, 'medium_large', false, array( 'loading' => 'lazy', 'decoding' => 'async' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+                </a>
+            <?php endforeach; ?>
+        </div>
+        <?php
         return (string) ob_get_clean();
     }
 
