@@ -181,7 +181,11 @@ final class Fresh_Event_Account {
 
 		$allowed_categories = array_map( 'absint', array_keys( Fresh_Event_Helpers::event_category_options() ) );
 
-		        if ( $start && new DateTimeImmutable( $start, wp_timezone() ) < current_datetime()->modify( '-2 hours' ) ) {
+		        if ( $start && $end && strcmp( $end, $start ) < 0 ) {
+            wc_add_notice( 'Konec akce musí být stejný nebo pozdější než začátek.', 'error' );
+            return;
+        }
+        if ( $start && new DateTimeImmutable( $start, wp_timezone() ) < current_datetime()->modify( '-2 hours' ) ) {
             wc_add_notice( 'Termín akce musí být v budoucnosti.', 'error' ); return;
         }
         if ( '' === $title || '' === $short_description || '' === $description || '' === $location || '' === $start ) {
