@@ -217,6 +217,29 @@ final class Fresh_Event_Community {
         self::redirect_notice( $id, 'verified' );
     }
 
+
+    public static function notify_details( int $id, string $previous_start, string $previous_location ): void {
+        if ( ! $previous_start || self::state( $id ) === 'cancelled' ) { return; }
+        $start = (string) get_post_meta( $id, '_fresh_event_start', true );
+        $location = (string) get_post_meta( $id, '_fresh_event_location', true );
+        if ( $start === $previous_start && $location === $previous_location ) { return; }
+        global $wpdb;
+        $emails = $wpdb->get_col( $wpdb->prepare(
+            'SELECT DISTINCT email FROM ' . self::table() . " WHERE event_id=%d AND status='verified' AND purpose IN ('interest','event_info')",
+            $id
+        ) );
+        $registered = $wpdb->get_col( $wpdb->prepare(
+            'SELECT DISTINCT email FROM ' . $wpdb->prefix . "fresh_event_attendees WHERE event_id=%d AND status='paid'",
+            $id
+        ) );
+        $body = "Organizátor změnil podrobnosti akce:\n" . get_the_title( $id )
+            . "\nNový termín: " . Fresh_Event_Helpers::format_datetime( $start )
+            . "\nMísto: " . $location . "\n\n" . get_permalink( $id );
+        foreach ( array_unique( array_merge( (array) $emails, (array) $registered ) ) as $email ) {
+            if ( is_email( $email ) ) { wp_mail( $email, 'Změna termínu nebo místa akce: ' . get_the_title( $id ), $body ); }
+        }
+    }
+
     public static function notify_state( int $id, string $old, string $state ): void {
         if ( $old === $state || ! in_array( $state, array( 'confirmed', 'cancelled' ), true ) ) { return; }
         global $wpdb;
