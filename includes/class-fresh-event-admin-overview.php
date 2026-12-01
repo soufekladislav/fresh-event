@@ -66,10 +66,25 @@ final class Fresh_Event_Admin_Overview {
         if ( ! in_array( $range, $valid_ranges, true ) ) { $range = 'upcoming'; }
         if ( ! in_array( $status, $valid_status, true ) ) { $status = 'all'; }
 
-        $meta = array(
-            'relation' => 'AND',
-            array( 'key' => '_fresh_event_enabled', 'value' => 'yes' ),
-        );
+        // Include both Fresh Event records and legacy WooCommerce products in the configured
+        // Eventy (and descendant) product categories. Do not mix in other shop products.
+        $statuses = array( 'publish', 'pending', 'draft', 'private', 'future' );
+        $flagged = get_posts( array(
+            'post_type' => 'product', 'post_status' => $statuses, 'posts_per_page' => -1,
+            'fields' => 'ids', 'suppress_filters' => false,
+            'meta_key' => '_fresh_event_enabled', 'meta_value' => 'yes',
+        ) );
+        $root = Fresh_Event_Helpers::root_category_id();
+        $categorized = $root ? get_posts( array(
+            'post_type' => 'product', 'post_status' => $statuses, 'posts_per_page' => -1,
+            'fields' => 'ids', 'suppress_filters' => false,
+            'tax_query' => array( array(
+                'taxonomy' => 'product_cat', 'field' => 'term_id',
+                'terms' => array( $root ), 'include_children' => true,
+            ) ),
+        ) ) : array();
+        $event_ids = array_unique( array_map( 'absint', array_merge( $flagged, $categorized ) ) );
+        $meta = array( 'relation' => 'AND' );
         // Keep legacy products compatible: their mode is inferred from price.
         if ( $mode !== '' ) {
             $meta[] = array( 'key' => '_fresh_event_participation', 'value' => $mode );
@@ -90,17 +105,28 @@ final class Fresh_Event_Admin_Overview {
             }
         }
 
+        $selected_category = absint( self::param( 'event_category', '0' ) );
+        $terms = $root ? get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => false, 'child_of' => $root, 'orderby' => 'name' ) ) : array();
+        $allowed_categories = $root ? array_merge( array( $root ), is_array( $terms ) ? wp_list_pluck( $terms, 'term_id' ) : array() ) : array();
+        if ( ! in_array( $selected_category, $allowed_categories, true ) ) { $selected_category = 0; }
         $args = array(
             'post_type' => 'product',
+            'post__in' => $event_ids ?: array( 0 ),
             'post_status' => in_array( $status, array( 'publish', 'pending', 'draft' ), true )
                 ? array( $status ) : array( 'publish', 'pending', 'draft', 'private', 'future' ),
             'posts_per_page' => 30, 'paged' => $page, 's' => $search,
             'meta_key' => '_fresh_event_start', 'orderby' => 'meta_value', 'order' => $order,
             'meta_query' => $meta,
         );
+        if ( $selected_category ) {
+            $args['tax_query'] = array( array(
+                'taxonomy' => 'product_cat', 'field' => 'term_id',
+                'terms' => array( $selected_category ), 'include_children' => true,
+            ) );
+        }
         $query = new WP_Query( $args );
         $new_url = admin_url( 'post-new.php?post_type=product&fresh_event_new=1' );
-        $current_args = array( 's' => $search, 'event_mode' => $mode, 'event_range' => $range, 'event_status' => $status, 'event_order' => strtolower( $order ) );
+        $current_args = array( 's' => $search, 'event_mode' => $mode, 'event_range' => $range, 'event_status' => $status, 'event_order' => strtolower( $order ), 'event_category' => $selected_category );
         ?>
         <div class="wrap fresh-event-admin-overview">
             <style>
@@ -133,6 +159,13 @@ final class Fresh_Event_Admin_Overview {
                     <option value="upcoming" <?php selected( $range, 'upcoming' ); ?>>Budoucí</option>
                     <option value="past" <?php selected( $range, 'past' ); ?>>Proběhlé</option>
                     <option value="all" <?php selected( $range, 'all' ); ?>>Všechny</option>
+                </select>
+                <label for="fe-category">Kategorie</label>
+                <select id="fe-category" name="event_category"><option value="0">Všechny kategorie</option>
+                    <?php if ( $root ) : ?><option value="<?php echo esc_attr( $root ); ?>" <?php selected( $selected_category, $root ); ?>>Všechny eventy (včetně podkategorií)</option><?php endif; ?>
+                    <?php if ( is_array( $terms ) ) : foreach ( $terms as $term ) : ?>
+                        <option value="<?php echo esc_attr( $term->term_id ); ?>" <?php selected( $selected_category, $term->term_id ); ?>><?php echo esc_html( $term->name ); ?></option>
+                    <?php endforeach; endif; ?>
                 </select>
                 <label for="fe-mode">Účast</label>
                 <select id="fe-mode" name="event_mode">
