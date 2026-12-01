@@ -1,0 +1,35 @@
+name: Build staging ZIP
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  staging-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - name: Validate PHP and JavaScript syntax
+        run: |
+          set -e
+          find includes -name '*.php' -print0 | xargs -0 -n1 php -l
+          php -l fresh-event.php
+          find assets -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Assemble staging plugin
+        run: |
+          set -e
+          mkdir -p dist/fresh-event
+          cp fresh-event.php index.php readme.txt THIRD-PARTY-NOTICES.txt dist/fresh-event/
+          cp -a includes assets templates dist/fresh-event/
+          (cd dist && zip -qr fresh-event-0.3.0-STAGING.zip fresh-event)
+          unzip -t dist/fresh-event-0.3.0-STAGING.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fresh-event-0.3.0-STAGING
+          path: dist/fresh-event-0.3.0-STAGING.zip
+          retention-days: 7
