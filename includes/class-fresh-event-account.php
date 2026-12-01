@@ -202,6 +202,10 @@ final class Fresh_Event_Account {
 			wc_add_notice( __( 'Vyberte platný profil organizátora.', 'fresh-event' ), 'error' );
 			return;
 		}
+        if ( class_exists( 'ARC_Access' ) && ! ARC_Access::member( (int) get_post_field( 'post_author', $profile_id ) ) ) {
+            wc_add_notice( 'Organizátorem může být pouze aktivní člen Fresh Community.', 'error' );
+            return;
+        }
 		if ( ! $category_id || ! in_array( $category_id, $allowed_categories, true ) ) {
 			wc_add_notice( __( 'Vyberte kategorii z povolené větve eventů.', 'fresh-event' ), 'error' );
 			return;
@@ -482,7 +486,7 @@ final class Fresh_Event_Account {
 			<p class="form-row form-row-wide"><label><?php esc_html_e( 'Krátký popis eventu *', 'fresh-event' ); ?></label><textarea name="event_short_description" rows="4" maxlength="1200" required><?php echo esc_textarea( $post ? $post->post_excerpt : '' ); ?></textarea><small><?php esc_html_e( 'Uloží se jako Short description produktu WooCommerce.', 'fresh-event' ); ?></small></p>
 			<p class="form-row form-row-wide"><label><?php esc_html_e( 'Propozice eventu *', 'fresh-event' ); ?></label><textarea name="event_description" rows="10" required><?php echo esc_textarea( $post ? $post->post_content : '' ); ?></textarea><small><?php esc_html_e( 'Uloží se jako hlavní Description produktu WooCommerce.', 'fresh-event' ); ?></small></p>
 			<div class="fresh-event-grid">
-				<p class="form-row"><label><?php esc_html_e( 'Organizátor *', 'fresh-event' ); ?></label><select name="event_organizer_profile_id"><option value="0"><?php esc_html_e( 'Můj osobní profil (vytvoří se automaticky)', 'fresh-event' ); ?></option><?php foreach ( $profiles as $profile ) : ?><option value="<?php echo esc_attr( $profile->ID ); ?>" <?php selected( $profile_id, $profile->ID ); ?>><?php echo esc_html( $profile->post_title ); ?></option><?php endforeach; ?></select></p>
+				<p class="form-row"><label><?php esc_html_e( 'Organizátor *', 'fresh-event' ); ?></label><select name="event_organizer_profile_id"><option value="0"><?php esc_html_e( 'Můj osobní profil (vytvoří se automaticky)', 'fresh-event' ); ?></option><?php foreach ( $profiles as $profile ) : ?><option value="<?php echo esc_attr( $profile->ID ); ?>" <?php selected( $profile_id, $profile->ID ); ?>><?php echo esc_html( $profile->post_title ); ?></option><?php endforeach; ?></select><small>Fotografie a odkaz organizátora se návštěvníkům zobrazí z jeho veřejného komunitního profilu. Soukromé profily se nezveřejňují.</small></p>
 				<p class="form-row"><label><?php esc_html_e( 'Začátek *', 'fresh-event' ); ?></label><input type="datetime-local" name="event_start" required value="<?php echo esc_attr( Fresh_Event_Helpers::mysql_to_input( (string) get_post_meta( $event_id, '_fresh_event_start', true ) ) ); ?>"></p>
 				<p class="form-row"><label><?php esc_html_e( 'Konec', 'fresh-event' ); ?></label><input type="datetime-local" name="event_end" value="<?php echo esc_attr( Fresh_Event_Helpers::mysql_to_input( (string) get_post_meta( $event_id, '_fresh_event_end', true ) ) ); ?>"></p>
 				<p class="form-row"><label><?php esc_html_e( 'Konec registrace', 'fresh-event' ); ?></label><input type="datetime-local" name="event_registration_end" value="<?php echo esc_attr( Fresh_Event_Helpers::mysql_to_input( (string) get_post_meta( $event_id, '_fresh_event_registration_end', true ) ) ); ?>"></p>

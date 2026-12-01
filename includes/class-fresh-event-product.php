@@ -47,8 +47,8 @@ final class Fresh_Event_Product {
 		<section class="fresh-event-details" aria-label="<?php esc_attr_e( 'Informace o eventu', 'fresh-event' ); ?>">
 			<h3><?php esc_html_e( 'Informace o eventu', 'fresh-event' ); ?></h3>
 			<dl>
-				<?php if ( $start ) : ?><div><dt><?php esc_html_e( 'Začátek', 'fresh-event' ); ?></dt><dd><?php echo esc_html( Fresh_Event_Helpers::format_datetime( $start ) ); ?></dd></div><?php endif; ?>
-				<?php if ( $end ) : ?><div><dt><?php esc_html_e( 'Konec', 'fresh-event' ); ?></dt><dd><?php echo esc_html( Fresh_Event_Helpers::format_datetime( $end ) ); ?></dd></div><?php endif; ?>
+				<?php if ( $start ) : ?><div><dt><?php esc_html_e( 'Začátek', 'fresh-event' ); ?></dt><dd><?php echo esc_html( self::readable_start( $start ) ); ?></dd></div><?php endif; ?>
+				<?php if ( $end ) : ?><div><dt><?php esc_html_e( 'Konec', 'fresh-event' ); ?></dt><dd><?php echo esc_html( self::readable_start( $end ) ); ?></dd></div><?php endif; ?>
 				<?php if ( $location ) : ?><div><dt><?php esc_html_e( 'Místo', 'fresh-event' ); ?></dt><dd><?php if ( $map_url ) : ?><a href="<?php echo esc_url( $map_url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $location ); ?></a><?php else : echo esc_html( $location ); endif; ?></dd></div><?php endif; ?>
 				<?php if ( $difficulty ) : ?><div><dt><?php esc_html_e( 'Obtížnost', 'fresh-event' ); ?></dt><dd><?php echo esc_html( $difficulty ); ?></dd></div><?php endif; ?>
 				<?php if ( $distance ) : ?><div><dt><?php esc_html_e( 'Trasa', 'fresh-event' ); ?></dt><dd><?php echo esc_html( $distance ); ?></dd></div><?php endif; ?>
@@ -117,61 +117,152 @@ final class Fresh_Event_Product {
 		}
 	}
 
-	public static function events_shortcode( array $atts ): string {
-		$atts = shortcode_atts( array( 'limit' => 12, 'category' => '' ), $atts, 'fresh_events' );
 
-		$query_args = array(
-			'post_type'      => 'product',
-			'post_status'    => 'publish',
-			'posts_per_page' => max( 1, min( 100, absint( $atts['limit'] ) ) ),
-			'meta_query'     => array(
-				'relation'     => 'AND',
-				array( 'key' => '_fresh_event_enabled', 'value' => 'yes' ),
-				'start_clause' => array( 'key' => '_fresh_event_start', 'value' => current_datetime()->format( 'Y-m-d H:i:s' ), 'compare' => '>=', 'type' => 'DATETIME' ),
-			),
-			'orderby'        => array( 'start_clause' => 'ASC' ),
-		);
+    /** Localized weekday, Czech site locale, and human-readable time. */
+    public static function readable_start( string $mysql_datetime ): string {
+        if ( ! $mysql_datetime ) { return ''; }
+        try {
+            $date = new DateTimeImmutable( $mysql_datetime, wp_timezone() );
+            return wp_date( 'l j. n. Y, H:i', $date->getTimestamp(), wp_timezone() );
+        } catch ( Exception $e ) {
+            return '';
+        }
+    }
 
-		$category = trim( (string) $atts['category'] );
-		if ( '' !== $category ) {
-			$slugs = array_filter( array_map( 'sanitize_title', array_map( 'trim', explode( ',', $category ) ) ) );
-			if ( $slugs ) {
-				$query_args['tax_query'] = array(
-					array(
-						'taxonomy' => 'product_cat',
-						'field'    => 'slug',
-						'terms'    => array_values( $slugs ),
-					),
-				);
-			}
-		}
+    /**
+     * Return only the configured Eventy children, excluding unrelated shop categories.
+     * Each event may be assigned more than one real WooCommerce category.
+     */
+    public static function category_data( int $event_id ): array {
+        $root = Fresh_Event_Helpers::root_category_id();
+        if ( ! $root ) { return array(); }
+        $terms = get_the_terms( $event_id, 'product_cat' );
+        if ( ! $terms || is_wp_error( $terms ) ) { return array(); }
+        $result = array();
+        foreach ( $terms as $term ) {
+            if ( (int) $term->term_id === $root ) { continue; }
+            $parents = get_ancestors( (int) $term->term_id, 'product_cat', 'taxonomy' );
+            if ( in_array( $root, array_map( 'absint', $parents ), true ) ) {
+                $result[ $term->slug ] = array(
+                    'name' => $term->name,
+                    'depth' => count( $parents ),
+                );
+            }
+        }
+        uasort( $result, static function ( $a, $b ) {
+            return $b['depth'] <=> $a['depth'];
+        } );
+        return array_map( static function ( $row ) {
+            return $row['name'];
+        }, $result );
+    }
+
+    public static function events_shortcode( array $atts ): string {
+        $atts = shortcode_atts( array( 'limit' => 12, 'category' => '' ), $atts, 'fresh_events' );
+        $query_args = array(
+            'post_type'      => 'product',
+            'post_status'    => 'publish',
+            'posts_per_page' => max( 1, min( 100, absint( $atts['limit'] ) ) ),
+            'meta_query'     => array(
+                'relation' => 'AND',
+                array( 'key' => '_fresh_event_enabled', 'value' => 'yes' ),
+                'start_clause' => array(
+                    'key' => '_fresh_event_start',
+                    'compare' => 'EXISTS',
+                    'type' => 'DATETIME',
+                ),
+                array(
+                    'relation' => 'OR',
+                    array(
+                        'key' => '_fresh_event_start',
+                        'value' => current_datetime()->format( 'Y-m-d H:i:s' ),
+                        'compare' => '>=',
+                        'type' => 'DATETIME',
+                    ),
+                    array(
+                        'relation' => 'AND',
+                        array(
+                            'key' => '_fresh_event_start',
+                            'value' => current_datetime()->format( 'Y-m-d H:i:s' ),
+                            'compare' => '<',
+                            'type' => 'DATETIME',
+                        ),
+                        array(
+                            'key' => '_fresh_event_end',
+                            'value' => current_datetime()->format( 'Y-m-d H:i:s' ),
+                            'compare' => '>=',
+                            'type' => 'DATETIME',
+                        ),
+                    ),
+                ),
+            ),
+            'orderby' => array( 'start_clause' => 'ASC' ),
+        );
+        $category = trim( (string) $atts['category'] );
+        if ( $category !== '' ) {
+            $slugs = array_filter( array_map( 'sanitize_title', array_map( 'trim', explode( ',', $category ) ) ) );
+            if ( $slugs ) {
+                $query_args['tax_query'] = array(
+                    array( 'taxonomy' => 'product_cat', 'field' => 'slug', 'terms' => array_values( $slugs ) ),
+                );
+            }
+        }
 
         $query = new WP_Query( $query_args );
-		ob_start();
-		echo '<div class="fresh-events-grid">';
-		if ( ! $query->have_posts() ) {
-			echo '<p>' . esc_html__( 'Momentálně nejsou vypsané žádné budoucí eventy.', 'fresh-event' ) . '</p>';
-		}
-		while ( $query->have_posts() ) {
-			$query->the_post();
-			$product = wc_get_product( get_the_ID() );
-			if ( ! $product ) {
-				continue;
-			}
-			$start      = (string) get_post_meta( get_the_ID(), '_fresh_event_start', true );
-			$location   = (string) get_post_meta( get_the_ID(), '_fresh_event_location', true );
-			$profile_id = Fresh_Event_Organizers::get_event_profile_id( get_the_ID() );
-			$cat_terms  = get_the_terms( get_the_ID(), 'product_cat' );
-			$cat_slugs  = ( $cat_terms && ! is_wp_error( $cat_terms ) ) ? wp_list_pluck( $cat_terms, 'slug' ) : array();
-			?>
-			<article class="fresh-event-card" data-type="<?php echo esc_attr( (string) get_post_meta( get_the_ID(), '_fresh_event_type', true ) ); ?>" data-cat="<?php echo esc_attr( implode( ' ', $cat_slugs ) ); ?>"><a class="fresh-event-card-image" href="<?php the_permalink(); ?>"><?php echo get_the_post_thumbnail( get_the_ID(), 'medium_large' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a><div class="fresh-event-card-body"><span class="fresh-event-card-date"><?php echo esc_html( Fresh_Event_Helpers::format_datetime( $start ) ); ?></span><h3><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h3><?php if ( $location ) : ?><p><?php echo esc_html( $location ); ?></p><?php endif; ?><?php if ( $profile_id ) : ?><small><?php echo esc_html( sprintf( __( 'Pořádá: %s', 'fresh-event' ), get_the_title( $profile_id ) ) ); ?></small><?php endif; ?>
-            <?php $mode = Fresh_Event_Community::mode( get_the_ID() ); $state = Fresh_Event_Community::state( get_the_ID() ); ?>
-            <p class="fe-event-state"><?php echo esc_html( $state === 'interest' ? 'Zjišťujeme zájem' : ( $state === 'cancelled' ? 'Zrušeno' : ( $mode === 'public' ? 'Veřejná akce · bez přihlášení' : ( $mode === 'paid' ? 'Placená akce' : 'Bezplatná · s přihlášením' ) ) ) ); ?></p>
-            <div class="fresh-event-card-foot"><strong><?php echo $mode === 'paid' ? wp_kses_post( $product->get_price_html() ) : 'Zdarma'; ?></strong><a class="button" href="<?php the_permalink(); ?>"><?php echo esc_html( $state === 'cancelled' ? 'Detail zrušení' : ( $state === 'interest' ? 'Mám zájem' : ( $mode === 'public' ? 'Pojď s námi' : 'Přihlásit se' ) ) ); ?></a></div></div></article>
-			<?php
-		}
-		echo '</div>';
-		wp_reset_postdata();
-		return (string) ob_get_clean();
-	}
+        ob_start();
+        echo '<div class="fresh-events-grid" data-fe-event-list>';
+        if ( ! $query->have_posts() ) {
+            echo '<p>' . esc_html__( 'Momentálně nejsou vypsané žádné budoucí eventy.', 'fresh-event' ) . '</p>';
+        }
+        while ( $query->have_posts() ) {
+            $query->the_post();
+            $id = get_the_ID();
+            $product = wc_get_product( $id );
+            if ( ! $product ) { continue; }
+            $start = (string) get_post_meta( $id, '_fresh_event_start', true );
+            $end = (string) get_post_meta( $id, '_fresh_event_end', true );
+            $location = (string) get_post_meta( $id, '_fresh_event_location', true );
+            $categories = self::category_data( $id );
+            $first_category = reset( $categories ) ?: '';
+            $cat_slugs = array_keys( $categories );
+            $mode = Fresh_Event_Community::mode( $id );
+            $state = Fresh_Event_Community::state( $id );
+            $multiday = $start && $end && substr( $end, 0, 10 ) > substr( $start, 0, 10 );
+            $date_label = self::readable_start( $start );
+            $participation = $state === 'cancelled' ? 'Zrušeno'
+                : ( $state === 'interest' ? 'Zjišťujeme zájem'
+                : ( $mode === 'paid' ? 'Placená akce'
+                : ( $mode === 'public' ? 'Veřejná akce · bez přihlášení' : 'Bezplatná · s přihlášením' ) ) );
+            ?>
+            <article class="fresh-event-card" data-type="<?php echo esc_attr( (string) get_post_meta( $id, '_fresh_event_type', true ) ); ?>"
+                data-cat="<?php echo esc_attr( implode( ' ', $cat_slugs ) ); ?>"
+                data-cat-options="<?php echo esc_attr( wp_json_encode( $categories ) ); ?>"
+                data-start="<?php echo esc_attr( substr( $start, 0, 10 ) ); ?>"
+                data-end="<?php echo esc_attr( $end ? substr( $end, 0, 10 ) : substr( $start, 0, 10 ) ); ?>">
+                <a class="fresh-event-card-image" href="<?php the_permalink(); ?>">
+                    <?php echo get_the_post_thumbnail( $id, 'medium_large' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+                    <span class="fe-event-image-date"><?php echo esc_html( $date_label ); ?></span>
+                    <?php if ( $multiday ) : ?><span class="fe-event-multiday">Vícedenní</span><?php endif; ?>
+                </a>
+                <div class="fresh-event-card-body">
+                    <div class="fe-event-card-labels">
+                        <?php if ( $first_category ) : ?><span class="fe-event-category"><?php echo esc_html( $first_category ); ?></span><?php endif; ?>
+                        <span class="fe-event-state"><?php echo esc_html( $participation ); ?></span>
+                    </div>
+                    <h3><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h3>
+                    <?php if ( $location ) : ?><p class="fe-event-location"><span aria-hidden="true">⌖</span> <?php echo esc_html( $location ); ?></p><?php endif; ?>
+                    <?php echo Fresh_Event_Organizers::community_html( $id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+                    <div class="fresh-event-card-foot">
+                        <strong><?php echo $mode === 'paid' ? wp_kses_post( $product->get_price_html() ) : esc_html__( 'Zdarma', 'fresh-event' ); ?></strong>
+                        <a class="button" href="<?php the_permalink(); ?>">Detail akce</a>
+                    </div>
+                </div>
+            </article>
+            <?php
+        }
+        echo '</div>';
+        wp_reset_postdata();
+        return (string) ob_get_clean();
+    }
+
 }

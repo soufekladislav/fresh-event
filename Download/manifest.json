@@ -1,7 +1,7 @@
 {
   "slug": "fresh-event",
-  "version": "0.3.3",
-  "package": "https://www.freshcrackers.cz/wp-content/uploads/fresh-crackers/fresh-event/fresh-event-0.3.3.zip",
-  "sha256": "c90fde0ff60c0bd8d46cfa86f4e0f0924584393ad3c0af06df5207c5431ae364",
-  "changelog": "Oprava responzivního zobrazení přehledu eventů v Elementor archivech a správné načítání stylů na produktových kategoriích."
+  "version": "0.3.4",
+  "package": "https://www.freshcrackers.cz/wp-content/uploads/fresh-crackers/fresh-event/fresh-event-0.3.4.zip",
+  "sha256": "70fe7108c83eaf34e03ce41143ab9904e2feda6058bedb9bca24c7cc62448132",
+  "changelog": "Přehledné termíny s dnem v týdnu, vícedenní akce, lokality, kategorie a veřejný komunitní profil organizátora."
 }
