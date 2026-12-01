@@ -3,7 +3,7 @@ Contributors: freshonline
 Tags: woocommerce, events, tickets, registrations, start list
 Requires at least: 6.5
 Requires PHP: 8.0
-Stable tag: 0.3.0
+Stable tag: 0.3.1
 License: GPLv2 or later
 
 Fresh Event rozšiřuje WooCommerce o frontendové vkládání eventů, registrace účastníků,
@@ -14,7 +14,7 @@ startovní listiny, provize organizátorů a unikátní QR vstupenky.
 1. Ve WordPressu otevřete Pluginy > Instalace pluginů > Nahrát plugin.
 2. Nahrajte ZIP Fresh Event a plugin aktivujte.
 3. WooCommerce musí být aktivní.
-4. Ve WooCommerce > Fresh Event vyberte kořenovou produktovou kategorii pro eventy.
+4. Ve Fresh Event > Nastavení vyberte kořenovou produktovou kategorii pro eventy.
    Bez nastavení se plugin pokusí použít kategorii se slugem eventy.
 5. Pokud se nové položky v klientské zóně nezobrazí, otevřete Nastavení > Trvalé odkazy
    a jednou klikněte na Uložit změny.
@@ -159,3 +159,10 @@ Instalace: aktualizace stávajícího pluginu, beze změny názvu adresáře. Ne
 * Komunitní bezplatné veřejné akce a bezplatné registrace, placené schvalované akce.
 * Týdenní opakování, dobrovolné ověřené kontakty, zájemci a potvrzování akce.
 * Přehlednější výpis akcí a vkládání z komunity.
+
+
+= 0.3.1 =
+* Vlastní administrační přehled událostí mimo katalog 3 500 produktů.
+* Filtrování termínů, kategorií, stavů, registrací; přímé akce pro organizátory.
+* Sdružení eventů označených Fresh Event i produktů v kořenové kategorii Eventy.
+* Přímá tvorba nových eventů v administraci (předvybrané zařazení jako event).

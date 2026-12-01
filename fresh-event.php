@@ -3,7 +3,7 @@
  * Plugin Name: Fresh Event
  * Plugin URI:  https://www.freshcrackers.cz/
  * Description: Frontendové vkládání eventů, registrace přes WooCommerce, startovní listiny a unikátní vstupenky.
- * Version:     0.3.0
+ * Version:     0.3.1
  * Author:      Fresh Online
  * Author URI:  https://www.freshcrackers.cz/
  * Text Domain: fresh-event
@@ -14,15 +14,15 @@
  * WC tested up to: 10.1
  * Update URI: https://www.freshcrackers.cz/fresh-event
  * Fresh Console: yes
- * Fresh Admin Slug: fresh-event-settings
- * Fresh Tabs: Nastavení|admin.php?page=fresh-event-settings;Účastníci|admin.php?page=fresh-event-attendees
+ * Fresh Admin Slug: fresh-event-events
+ * Fresh Tabs: Události|admin.php?page=fresh-event-events;Účastníci|admin.php?page=fresh-event-attendees;Nastavení|admin.php?page=fresh-event-settings
  * Fresh Icon: dashicons-calendar-alt
  * Fresh Description: Události a registrace
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FRESH_EVENT_VERSION', '0.3.0' );
+define( 'FRESH_EVENT_VERSION', '0.3.1' );
 define( 'FRESH_EVENT_FILE', __FILE__ );
 define( 'FRESH_EVENT_PATH', plugin_dir_path( __FILE__ ) );
 define( 'FRESH_EVENT_URL', plugin_dir_url( __FILE__ ) );
@@ -72,6 +72,7 @@ add_action(
 
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-helpers.php';
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-admin.php';
+        require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-admin-overview.php';
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-organizers.php';
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-account.php';
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-product.php';
@@ -84,6 +85,7 @@ add_action(
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-recurrence.php';
 
 		Fresh_Event_Admin::init();
+        Fresh_Event_Admin_Overview::init();
         require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-member-panel.php';
         Fresh_Event_Member_Panel::boot();
 		Fresh_Event_Organizers::init();
