@@ -193,6 +193,7 @@ final class Fresh_Event_UI {
         $previous = $product;
         $product = wc_get_product( $id );
         ob_start();
+        echo '<div class="fe-registration">';
         if ( $state === 'cancelled' ) {
             echo '<p class="fe-event-closed">Událost byla zrušena. Registrace nejsou dostupné.</p>';
         } elseif ( $mode === 'public' || $state === 'interest' ) {
@@ -202,6 +203,7 @@ final class Fresh_Event_UI {
         } elseif ( function_exists( 'woocommerce_template_single_add_to_cart' ) ) {
             woocommerce_template_single_add_to_cart();
         }
+        echo '</div>';
         $product = $previous;
         return (string) ob_get_clean();
     }
