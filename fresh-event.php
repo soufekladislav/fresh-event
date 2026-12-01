@@ -3,7 +3,7 @@
  * Plugin Name: Fresh Event
  * Plugin URI:  https://www.freshcrackers.cz/
  * Description: Frontendové vkládání eventů, registrace přes WooCommerce, startovní listiny a unikátní vstupenky.
- * Version:     0.2.1
+ * Version:     0.3.0
  * Author:      Fresh Online
  * Author URI:  https://www.freshcrackers.cz/
  * Text Domain: fresh-event
@@ -22,7 +22,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FRESH_EVENT_VERSION', '0.2.1' );
+define( 'FRESH_EVENT_VERSION', '0.3.0' );
 define( 'FRESH_EVENT_FILE', __FILE__ );
 define( 'FRESH_EVENT_PATH', plugin_dir_path( __FILE__ ) );
 define( 'FRESH_EVENT_URL', plugin_dir_url( __FILE__ ) );
@@ -80,6 +80,8 @@ add_action(
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-payouts.php';
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-tickets.php';
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-emails.php';
+		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-community.php';
+		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-recurrence.php';
 
 		Fresh_Event_Admin::init();
         require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-member-panel.php';
@@ -92,6 +94,8 @@ add_action(
 		Fresh_Event_Payouts::init();
 		Fresh_Event_Tickets::init();
 		Fresh_Event_Emails::init();
+		Fresh_Event_Community::init();
+		Fresh_Event_Recurrence::init();
 		Fresh_Event_Activator::maybe_upgrade();
 	}
 );
