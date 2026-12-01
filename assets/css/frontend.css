@@ -21,3 +21,178 @@
 .fe-organizer-decision{border-top:1px solid #dfe9d5;margin-top:18px;padding-top:12px}
 .fe-organizer-decision form{display:inline-block;margin:3px 8px 3px 0}
 @media(max-width:700px){.fresh-events-grid{grid-template-columns:1fr}.fresh-event-form{padding:12px}.fe-community-participation{padding:14px}}
+
+
+/* Event archive cards / 0.3.3
+ * The shortcode is rendered both in Elementor archive templates and on plain pages.
+ * Apply layout to actual PHP markup independently of Elementor's optional custom CSS.
+ */
+.fresh-events-grid {
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:stretch;
+    width:100%;
+    max-width:100%;
+    gap:18px!important;
+}
+.fresh-events-grid .fresh-event-card {
+    display:grid!important;
+    grid-template-columns:minmax(0,32%) minmax(0,1fr);
+    min-height:228px;
+    width:100%;
+    min-width:0;
+    align-items:stretch;
+    overflow:hidden;
+    background:#fff;
+    border:1px solid #e8e8e5;
+    border-radius:22px;
+    box-shadow:0 8px 26px rgba(24,24,28,.065);
+    font-family:Poppins,Arial,sans-serif;
+    transition:box-shadow .2s ease, transform .2s ease;
+}
+.fresh-events-grid .fresh-event-card:hover {
+    transform:translateY(-2px);
+    box-shadow:0 16px 38px rgba(24,24,28,.11);
+}
+.fresh-events-grid .fresh-event-card-image {
+    display:block;
+    position:relative;
+    min-width:0;
+    min-height:228px;
+    width:100%;
+    overflow:hidden;
+    background:#1b2220;
+}
+.fresh-events-grid .fresh-event-card-image img {
+    display:block;
+    position:absolute;
+    inset:0;
+    width:100%!important;
+    height:100%!important;
+    max-width:none!important;
+    min-height:0!important;
+    object-fit:cover!important;
+    object-position:center;
+}
+.fresh-events-grid .fresh-event-card-image:empty::after {
+    content:"POJĎ S NÁMI";
+    position:absolute;
+    left:22px;
+    bottom:22px;
+    color:#fff;
+    font:800 18px/1.3 Poppins,Arial,sans-serif;
+}
+.fresh-events-grid .fresh-event-card-body {
+    box-sizing:border-box;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:flex-start;
+    gap:0;
+    min-width:0;
+    padding:25px 30px;
+}
+.fresh-events-grid .fresh-event-card-date {
+    color:#e5175d;
+    font:800 13px/1.5 Poppins,Arial,sans-serif;
+}
+.fresh-events-grid .fresh-event-card h3 {
+    margin:8px 0 7px;
+    font:800 clamp(19px,2.1vw,25px)/1.28 Poppins,Arial,sans-serif;
+    color:#17171b;
+    letter-spacing:-.02em;
+}
+.fresh-events-grid .fresh-event-card h3 a {
+    color:inherit!important;
+    text-decoration:none;
+}
+.fresh-events-grid .fresh-event-card h3 a:hover {color:#e5175d!important}
+.fresh-events-grid .fresh-event-card-body>p:not(.fe-event-state) {
+    margin:4px 0;
+    color:#707078;
+    font-size:14px;
+    line-height:1.55;
+}
+.fresh-events-grid .fresh-event-card small {
+    display:block;
+    margin-top:7px;
+    color:#707078;
+    font-size:12px;
+}
+.fresh-events-grid .fresh-event-card .fe-event-state {
+    display:inline-flex;
+    width:auto;
+    max-width:100%;
+    margin:10px 0 0;
+    padding:6px 11px;
+    border-radius:999px;
+    background:#f2f7e9;
+    color:#55740c;
+    font-size:11px;
+    line-height:1.4;
+    font-weight:800;
+}
+.fresh-events-grid .fresh-event-card-foot {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    width:100%;
+    gap:12px;
+    margin-top:15px;
+}
+.fresh-events-grid .fresh-event-card-foot strong {
+    color:#e5175d;
+    font-size:17px;
+    line-height:1.4;
+    font-weight:800;
+}
+.fresh-events-grid .fresh-event-card-foot .button {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-height:44px;
+    margin:0;
+    padding:11px 20px!important;
+    border:0!important;
+    border-radius:999px!important;
+    background:#e5175d!important;
+    color:#fff!important;
+    font:800 13px/1.4 Poppins,Arial,sans-serif!important;
+    text-decoration:none!important;
+    white-space:nowrap;
+}
+.fresh-events-grid .fresh-event-card-foot .button:hover {
+    background:#17171b!important;
+    color:#fff!important;
+}
+@media (max-width:767px) {
+    .fresh-events-grid {gap:14px!important}
+    .fresh-events-grid .fresh-event-card {
+        display:flex!important;
+        flex-direction:column;
+        min-height:0;
+        border-radius:19px;
+    }
+    .fresh-events-grid .fresh-event-card-image {
+        min-height:0;
+        height:auto;
+        aspect-ratio:16/9;
+    }
+    .fresh-events-grid .fresh-event-card-image img {
+        position:absolute;
+        inset:0;
+        width:100%!important;
+        height:100%!important;
+        min-height:0!important;
+        aspect-ratio:16/9;
+        object-fit:cover!important;
+    }
+    .fresh-events-grid .fresh-event-card-body {padding:20px!important}
+    .fresh-events-grid .fresh-event-card h3 {font-size:20px}
+    .fresh-events-grid .fresh-event-card-foot {gap:12px}
+}
+@media (prefers-reduced-motion:reduce) {
+    .fresh-events-grid .fresh-event-card {transition:none!important}
+    .fresh-events-grid .fresh-event-card:hover {transform:none!important}
+}
