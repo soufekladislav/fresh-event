@@ -76,6 +76,7 @@ add_action(
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-organizers.php';
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-account.php';
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-product.php';
+        require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-ui.php';
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-checkout.php';
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-commissions.php';
 		require_once FRESH_EVENT_PATH . 'includes/class-fresh-event-payouts.php';
@@ -91,6 +92,7 @@ add_action(
 		Fresh_Event_Organizers::init();
 		Fresh_Event_Account::init();
 		Fresh_Event_Product::init();
+        Fresh_Event_UI::init();
 		Fresh_Event_Checkout::init();
 		Fresh_Event_Commissions::init();
 		Fresh_Event_Payouts::init();
