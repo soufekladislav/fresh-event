@@ -8,6 +8,7 @@ final class Fresh_Event_Admin {
 		add_action( 'save_post_product', array( __CLASS__, 'save_meta_box' ), 20, 2 );
 		add_action( 'admin_menu', array( __CLASS__, 'admin_menu' ), 30 );
 		add_action( 'admin_init', array( __CLASS__, 'register_settings' ) );
+        add_action( 'admin_notices', array( __CLASS__, 'invalid_date_notice' ) );
 		add_action( 'admin_post_fresh_event_export_attendees', array( __CLASS__, 'export_attendees' ) );
 		add_filter( 'manage_edit-product_columns', array( __CLASS__, 'product_columns' ) );
 		add_action( 'manage_product_posts_custom_column', array( __CLASS__, 'product_column_content' ), 10, 2 );
@@ -82,6 +83,12 @@ final class Fresh_Event_Admin {
 		<?php
 	}
 
+    public static function invalid_date_notice(): void {
+        if ( isset( $_GET['fe_invalid_end'] ) && sanitize_key( wp_unslash( $_GET['fe_invalid_end'] ) ) === '1' ) {
+            echo '<div class="notice notice-error"><p>Konec události musí být stejný nebo pozdější než začátek. Údaje Fresh Event nebyly uloženy.</p></div>';
+        }
+    }
+
 	public static function save_meta_box( int $post_id, WP_Post $post ): void {
 		if ( ! isset( $_POST['fresh_event_product_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['fresh_event_product_nonce'] ) ), 'fresh_event_save_product' ) ) {
 			return;
@@ -94,6 +101,16 @@ final class Fresh_Event_Admin {
 		}
 
 		$enabled = isset( $_POST['fresh_event_enabled'] ) ? 'yes' : 'no';
+        if ( $enabled === 'yes' ) {
+            $start = isset( $_POST['fresh_event_start'] ) ? Fresh_Event_Helpers::local_datetime_to_mysql( wp_unslash( $_POST['fresh_event_start'] ) ) : '';
+            $end = isset( $_POST['fresh_event_end'] ) ? Fresh_Event_Helpers::local_datetime_to_mysql( wp_unslash( $_POST['fresh_event_end'] ) ) : '';
+            if ( $start && $end && strcmp( $end, $start ) < 0 ) {
+                add_filter( 'redirect_post_location', static function ( $url ) {
+                    return add_query_arg( 'fe_invalid_end', '1', $url );
+                }, 99 );
+                return;
+            }
+        }
 		update_post_meta( $post_id, '_fresh_event_enabled', $enabled );
 		if ( 'yes' !== $enabled ) {
 			return;
