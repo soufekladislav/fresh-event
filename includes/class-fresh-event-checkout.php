@@ -20,7 +20,7 @@ final class Fresh_Event_Checkout {
 		if ( ! Fresh_Event_Helpers::is_event( $event_id ) && ! Fresh_Event_Helpers::is_event( $product_id ) ) {
 			return $passed;
 		}
-		if ( ! Fresh_Event_Product::registration_open( $product_id ) ) {
+		if ( ! Fresh_Event_Product::registration_open( $product_id ) || ! Fresh_Event_Community::is_registerable( $product_id ) ) {
 			wc_add_notice( __( 'Registrace na tento event již byla ukončena.', 'fresh-event' ), 'error' );
 			return false;
 		}
