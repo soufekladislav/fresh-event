@@ -209,7 +209,7 @@ final class Fresh_Event_Product {
             $participation = $state === 'cancelled' ? 'Zrušeno'
                 : ( $state === 'interest' ? 'Zjišťujeme zájem'
                 : ( $mode === 'paid' ? 'Placená akce'
-                : ( $mode === 'public' ? 'Bez registrace' : 'S registrací' ) ) );
+                : ( $mode === 'public' ? 'Veřejná akce · bez přihlášení' : 'Bezplatná · s přihlášením' ) ) );
             ?>
             <article class="fresh-event-card" data-type="<?php echo esc_attr( (string) get_post_meta( $id, '_fresh_event_type', true ) ); ?>"
                 data-cat="<?php echo esc_attr( implode( ' ', $cat_slugs ) ); ?>"
