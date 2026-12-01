@@ -1,9 +1,9 @@
-name: Package Fresh Event 0.3.0 for Download
+name: Package Fresh Event 0.3.1 for Download
 
 on:
   push:
     branches:
-      - feature/community-events-calendar-20261201
+      - feature/event-admin-and-route-20261201
     paths-ignore:
       - "Download/**"
   workflow_dispatch:
@@ -28,13 +28,13 @@ jobs:
           php -l fresh-event.php
           find assets -name '*.js' -print0 | xargs -0 -n1 node --check
           php tests/test-community-modes.php
-      - name: Create exact 0.3.0 ZIP and matching JSON manifest
+      - name: Create exact 0.3.1 ZIP and matching JSON manifest
         run: |
           python3 - <<'PY'
           import hashlib, json, pathlib, re, zipfile
 
           root=pathlib.Path('.')
-          version='0.3.0'
+          version='0.3.1'
           header=(root/'fresh-event.php').read_text(encoding='utf-8')
           readme=(root/'readme.txt').read_text(encoding='utf-8')
           assert re.search(r'^\s*\*\s*Version:\s*'+version+r'\s*$',header,re.M), 'Wrong PHP plugin version'
@@ -61,8 +61,11 @@ jobs:
               'version':version,
               'package':'https://www.freshcrackers.cz/wp-content/uploads/fresh-crackers/fresh-event/'+target.name,
               'sha256':hashlib.sha256(target.read_bytes()).hexdigest(),
-              'changelog':'Veřejné a registrované bezplatné eventy, automatická publikace, týdenní opakování, potvrzení zájmu, e-mailové kontakty a přehlednější kalendář.'
+              'changelog':'Samostatný administrační přehled eventů, výběr kategorie a stavů, řazení podle termínu a přímá správa produktových událostí.'
           }
+          for old in (root/'Download').glob('fresh-event-*.zip'):
+              if old != target:
+                  old.unlink()
           (root/'Download'/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           print('Wrote',target,'SHA-256',manifest['sha256'])
           PY
@@ -71,8 +74,8 @@ jobs:
           set -eu
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Download/fresh-event-0.3.0.zip Download/manifest.json
+          git add -A Download
           if ! git diff --cached --quiet; then
-            git commit -m "build: bundle Fresh Event 0.3.0 ZIP and SHA-256 manifest"
-            git push origin HEAD:feature/community-events-calendar-20261201
+            git commit -m "build: bundle Fresh Event 0.3.1 ZIP and SHA-256 manifest"
+            git push origin HEAD:feature/event-admin-and-route-20261201
           fi
