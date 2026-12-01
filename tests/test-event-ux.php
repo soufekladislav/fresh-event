@@ -20,6 +20,7 @@ class ARC_Data {}
 class Fresh_Event_Helpers {
     public static function root_category_id(): int { return 890; }
 }
+function absint( $v ) { return abs( (int) $v ); }
 function get_post_meta( $id, $key, $single = true ) {
     return $key === '_fresh_event_organizer_id' ? $GLOBALS['fake_owner'] : 0;
 }
