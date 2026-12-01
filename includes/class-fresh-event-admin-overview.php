@@ -43,6 +43,17 @@ final class Fresh_Event_Admin_Overview {
         return 'Bezplatná s přihlášením';
     }
 
+    /**
+     * Classify event timing without guessing historical event dates from product publish dates.
+     * Legacy products without the Fresh Event start field are archive candidates, not upcoming events.
+     */
+    public static function timing_bucket( string $start, bool $is_fresh, string $now ): string {
+        if ( ! preg_match( '/^\d{4}-\d{2}-\d{2} [0-2]\d:[0-5]\d:[0-5]\d$/', $start ) ) {
+            return $is_fresh ? 'undated' : 'archive';
+        }
+        return strcmp( $start, $now ) >= 0 ? 'upcoming' : 'past';
+    }
+
     private static function url( array $args = array() ): string {
         return add_query_arg( array_merge( array( 'page' => 'fresh-event-events' ), $args ), admin_url( 'admin.php' ) );
     }
@@ -53,17 +64,17 @@ final class Fresh_Event_Admin_Overview {
         }
         $search = self::param( 's' );
         $mode = self::param( 'event_mode' );
-        $range = self::param( 'event_range', 'upcoming' );
+        $range = self::param( 'event_range', 'all' );
         $status = self::param( 'event_status', 'all' );
         $order = self::param( 'event_order', 'asc' ) === 'desc' ? 'DESC' : 'ASC';
         $page = max( 1, absint( self::param( 'paged', '1' ) ) );
         $today = current_datetime()->format( 'Y-m-d H:i:s' );
         $valid_modes = array( '', 'public', 'registration', 'paid' );
-        $valid_ranges = array( 'upcoming', 'past', 'all' );
+        $valid_ranges = array( 'all', 'upcoming', 'past', 'archive', 'inactive' );
         $valid_status = array( 'all', 'publish', 'pending', 'draft', 'interest', 'confirmed', 'cancelled' );
 
         if ( ! in_array( $mode, $valid_modes, true ) ) { $mode = ''; }
-        if ( ! in_array( $range, $valid_ranges, true ) ) { $range = 'upcoming'; }
+        if ( ! in_array( $range, $valid_ranges, true ) ) { $range = 'all'; }
         if ( ! in_array( $status, $valid_status, true ) ) { $status = 'all'; }
 
         // Include both Fresh Event records and legacy WooCommerce products in the configured
@@ -83,7 +94,17 @@ final class Fresh_Event_Admin_Overview {
                 'terms' => array( $root ), 'include_children' => true,
             ) ),
         ) ) : array();
-        $event_ids = array_unique( array_map( 'absint', array_merge( $flagged, $categorized ) ) );
+        $event_ids = array_values( array_unique( array_map( 'absint', array_merge( $flagged, $categorized ) ) ) );
+        if ( in_array( $range, array( 'archive', 'inactive' ), true ) ) {
+            $event_ids = array_values( array_filter( $event_ids, static function ( int $id ) use ( $range, $today ): bool {
+                $bucket = self::timing_bucket(
+                    (string) get_post_meta( $id, '_fresh_event_start', true ),
+                    Fresh_Event_Helpers::is_event( $id ),
+                    $today
+                );
+                return $bucket === 'archive' || ( $range === 'inactive' && $bucket === 'past' );
+            } ) );
+        }
         $meta = array( 'relation' => 'AND' );
         // Keep legacy products compatible: their mode is inferred from price.
         if ( $mode !== '' ) {
@@ -94,8 +115,8 @@ final class Fresh_Event_Admin_Overview {
         } elseif ( $range === 'past' ) {
             $meta[] = array( 'key' => '_fresh_event_start', 'value' => $today, 'compare' => '<', 'type' => 'DATETIME' );
         }
-        if ( $range === 'all' ) {
-            // Include unfinished drafts without a date; they must never disappear from the admin list.
+        if ( in_array( $range, array( 'all', 'archive', 'inactive' ), true ) ) {
+            // Include archive products without a date and unfinished drafts.
             $meta[] = array(
                 'relation' => 'OR',
                 'start_clause' => array( 'key' => '_fresh_event_start', 'compare' => 'EXISTS' ),
@@ -132,9 +153,9 @@ final class Fresh_Event_Admin_Overview {
                 'terms' => array( $selected_category ), 'include_children' => true,
             ) );
         }
-        if ( $range === 'all' ) {
+        if ( in_array( $range, array( 'all', 'archive', 'inactive' ), true ) ) {
             unset( $args['meta_key'] );
-            $args['orderby'] = array( 'start_clause' => $order, 'date' => 'DESC' );
+            $args['orderby'] = $range === 'archive' ? 'date' : array( 'start_clause' => $order, 'date' => 'DESC' );
         }
         $query = new WP_Query( $args );
         $new_url = admin_url( 'post-new.php?post_type=product&fresh_event_new=1' );
@@ -162,15 +183,21 @@ final class Fresh_Event_Admin_Overview {
                 <h1>Fresh Event – přehled událostí</h1>
                 <p>Správa akcí odděleně od katalogu WooCommerce. Každá událost zůstává standardním produktem.</p>
             </div><a class="page-title-action" href="<?php echo esc_url( $new_url ); ?>">+ Nová událost</a></div>
+            <?php if ( ! $root ) : ?>
+                <div class="notice notice-warning inline"><p>Není nastavena nadřazená produktová kategorie eventů. Historické produkty nemusí být v přehledu úplné.
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=fresh-event-settings' ) ); ?>">Nastavit kategorii Eventy</a>.</p></div>
+            <?php endif; ?>
             <form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="fe-admin-filters">
                 <input type="hidden" name="page" value="fresh-event-events">
                 <label for="fe-search" class="screen-reader-text">Hledat událost</label>
                 <input id="fe-search" type="search" name="s" placeholder="Název události" value="<?php echo esc_attr( $search ); ?>">
                 <label for="fe-range">Termín</label>
                 <select id="fe-range" name="event_range">
-                    <option value="upcoming" <?php selected( $range, 'upcoming' ); ?>>Budoucí</option>
-                    <option value="past" <?php selected( $range, 'past' ); ?>>Proběhlé</option>
-                    <option value="all" <?php selected( $range, 'all' ); ?>>Všechny</option>
+                    <option value="all" <?php selected( $range, 'all' ); ?>>Všechny události</option>
+                    <option value="upcoming" <?php selected( $range, 'upcoming' ); ?>>Nadcházející</option>
+                    <option value="past" <?php selected( $range, 'past' ); ?>>Proběhlé (známé datum)</option>
+                    <option value="archive" <?php selected( $range, 'archive' ); ?>>Archiv – bez termínu</option>
+                    <option value="inactive" <?php selected( $range, 'inactive' ); ?>>Neaktuální – proběhlé a archiv</option>
                 </select>
                 <label for="fe-category">Kategorie</label>
                 <select id="fe-category" name="event_category"><option value="0">Všechny kategorie</option>
@@ -204,7 +231,7 @@ final class Fresh_Event_Admin_Overview {
                 <button class="button button-primary">Filtrovat</button>
                 <a class="button" href="<?php echo esc_url( self::url() ); ?>">Vymazat filtry</a>
             </form>
-            <p><strong><?php echo esc_html( number_format_i18n( $query->found_posts ) ); ?> událostí</strong> podle zvoleného filtru.</p>
+            <p><strong><?php echo esc_html( number_format_i18n( $query->found_posts ) ); ?> událostí</strong> podle zvoleného filtru. U archivních produktů bez uloženého termínu neodvozujeme datum konání z data publikování.</p>
             <div class="fe-table-scroll"><table class="widefat striped fe-admin-table">
                 <thead><tr><th>Událost</th><th>Termín</th><th>Místo</th><th>Organizátor</th><th>Účast</th><th>Stav</th><th>Cena</th><th>Správa</th></tr></thead><tbody>
             <?php if ( ! $query->have_posts() ) : ?>
@@ -222,19 +249,31 @@ final class Fresh_Event_Admin_Overview {
                 $edit = get_edit_post_link( $id, 'raw' );
                 $view = get_permalink( $id );
                 $attendees = add_query_arg( array( 'page'=>'fresh-event-attendees', 'event_id'=>$id ), admin_url( 'admin.php' ) );
+                $bucket = self::timing_bucket( $start, Fresh_Event_Helpers::is_event( $id ), $today );
                 $pill_class = $state === 'cancelled' ? 'fe-cancelled' : ( $state === 'interest' ? 'fe-warning' : '' );
                 $status_label = array( 'publish' => 'Publikováno', 'pending' => 'Ke schválení', 'draft' => 'Koncept', 'private' => 'Soukromé', 'future' => 'Naplánováno' );
-                $display_status = $state === 'interest' ? 'Zjišťujeme zájem' : ( $state === 'cancelled' ? 'Zrušeno' : ( $status_label[ get_post_status( $id ) ] ?? 'Potvrzeno' ) );
+                $editorial_status = $status_label[ get_post_status( $id ) ] ?? get_post_status( $id );
+                if ( $bucket === 'archive' ) {
+                    $display_status = 'Neaktuální – archiv';
+                    $pill_class = 'fe-warning';
+                } elseif ( $bucket === 'past' ) {
+                    $display_status = 'Proběhlá';
+                } elseif ( $bucket === 'undated' ) {
+                    $display_status = 'Bez termínu';
+                    $pill_class = 'fe-warning';
+                } else {
+                    $display_status = $state === 'interest' ? 'Zjišťujeme zájem' : ( $state === 'cancelled' ? 'Zrušeno' : 'Nadcházející' );
+                }
                 ?>
                 <tr>
                     <td class="fe-event-title"><strong><a href="<?php echo esc_url( $edit ); ?>"><?php echo esc_html( get_the_title() ); ?></a></strong>
                         <?php if ( $parent ) : ?><span class="fe-secondary">Opakovaný termín – série #<?php echo esc_html( $parent ); ?></span><?php endif; ?>
                     </td>
-                    <td><?php echo $start ? esc_html( Fresh_Event_Helpers::format_datetime( $start ) ) : '—'; ?></td>
+                    <td><?php echo $bucket === 'archive' ? 'Neznámý (archiv)' : ( $bucket === 'undated' ? 'Nevyplněno' : esc_html( Fresh_Event_Helpers::format_datetime( $start ) ) ); ?></td>
                     <td><?php echo $location ? esc_html( $location ) : '—'; ?></td>
                     <td><?php echo $organizer ? esc_html( get_the_title( $organizer ) ) : esc_html( get_the_author() ); ?></td>
                     <td><?php echo esc_html( self::event_label( $id ) ); ?></td>
-                    <td><span class="fe-event-pill <?php echo esc_attr( $pill_class ); ?>"><?php echo esc_html( $display_status ); ?></span></td>
+                    <td><span class="fe-event-pill <?php echo esc_attr( $pill_class ); ?>"><?php echo esc_html( $display_status ); ?></span><span class="fe-secondary"><?php echo esc_html( $editorial_status ); ?></span></td>
                     <td><?php echo esc_html( $price ); ?></td>
                     <td class="fe-actions">
                         <?php if ( $edit ) : ?><a href="<?php echo esc_url( $edit ); ?>">Upravit</a><?php endif; ?>

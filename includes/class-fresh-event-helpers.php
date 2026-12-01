@@ -90,8 +90,15 @@ final class Fresh_Event_Helpers {
 		if ( $category_id && term_exists( $category_id, 'product_cat' ) ) {
 			return $category_id;
 		}
-		$term = get_term_by( 'slug', 'eventy', 'product_cat' );
-		return $term instanceof WP_Term ? (int) $term->term_id : 0;
+        // Legacy Adrenaline Race stores events under Eventy a zážitky / Přehled událostí.
+        // This is a fallback only; the configured root option always wins.
+        foreach ( array( 'eventy', 'eventy-a-zazitky', 'prehled-udalosti' ) as $slug ) {
+            $term = get_term_by( 'slug', $slug, 'product_cat' );
+            if ( $term instanceof WP_Term ) {
+                return (int) $term->term_id;
+            }
+        }
+        return 0;
 	}
 
 	public static function event_category_options(): array {
