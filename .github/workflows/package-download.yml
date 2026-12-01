@@ -1,9 +1,9 @@
-name: Package Fresh Event 0.3.2 for Download
+name: Package Fresh Event 0.3.3 for Download
 
 on:
   push:
     branches:
-      - feature/legacy-event-archive-20261201
+      - feature/event-card-layout-20261201
     paths-ignore:
       - "Download/**"
   workflow_dispatch:
@@ -29,13 +29,14 @@ jobs:
           find assets -name '*.js' -print0 | xargs -0 -n1 node --check
           php tests/test-community-modes.php
           php tests/test-legacy-event-archive.php
-      - name: Create exact 0.3.2 ZIP and matching JSON manifest
+          php tests/test-archive-assets.php
+      - name: Create exact 0.3.3 ZIP and matching JSON manifest
         run: |
           python3 - <<'PY'
           import hashlib, json, pathlib, re, zipfile
 
           root=pathlib.Path('.')
-          version='0.3.2'
+          version='0.3.3'
           header=(root/'fresh-event.php').read_text(encoding='utf-8')
           readme=(root/'readme.txt').read_text(encoding='utf-8')
           assert re.search(r'^\s*\*\s*Version:\s*'+version+r'\s*$',header,re.M), 'Wrong PHP plugin version'
@@ -62,7 +63,7 @@ jobs:
               'version':version,
               'package':'https://www.freshcrackers.cz/wp-content/uploads/fresh-crackers/fresh-event/'+target.name,
               'sha256':hashlib.sha256(target.read_bytes()).hexdigest(),
-              'changelog':'Archiv historických WooCommerce událostí v samostatné administraci, filtry proběhlých a neaktuálních eventů bez odvozování data z publikování.'
+              'changelog':'Oprava responzivního zobrazení přehledu eventů v Elementor archivech a správné načítání stylů na produktových kategoriích.'
           }
           for old in (root/'Download').glob('fresh-event-*.zip'):
               if old != target:
@@ -77,6 +78,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A Download
           if ! git diff --cached --quiet; then
-            git commit -m "build: bundle Fresh Event 0.3.2 ZIP and SHA-256 manifest"
-            git push origin HEAD:feature/legacy-event-archive-20261201
+            git commit -m "build: bundle Fresh Event 0.3.3 ZIP and SHA-256 manifest"
+            git push origin HEAD:feature/event-card-layout-20261201
           fi
