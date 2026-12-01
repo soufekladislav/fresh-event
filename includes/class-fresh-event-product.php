@@ -48,7 +48,7 @@ final class Fresh_Event_Product {
 			<h3><?php esc_html_e( 'Informace o eventu', 'fresh-event' ); ?></h3>
 			<dl>
 				<?php if ( $start ) : ?><div><dt><?php esc_html_e( 'Začátek', 'fresh-event' ); ?></dt><dd><?php echo esc_html( self::readable_start( $start ) ); ?></dd></div><?php endif; ?>
-				<?php if ( $end ) : ?><div><dt><?php esc_html_e( 'Konec', 'fresh-event' ); ?></dt><dd><?php echo esc_html( self::readable_start( $end ) ); ?></dd></div><?php endif; ?>
+				<?php if ( $end && ( ! $start || strcmp( $end, $start ) >= 0 ) ) : ?><div><dt><?php esc_html_e( 'Konec', 'fresh-event' ); ?></dt><dd><?php echo esc_html( self::readable_start( $end ) ); ?></dd></div><?php endif; ?>
 				<?php if ( $location ) : ?><div><dt><?php esc_html_e( 'Místo', 'fresh-event' ); ?></dt><dd><?php if ( $map_url ) : ?><a href="<?php echo esc_url( $map_url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $location ); ?></a><?php else : echo esc_html( $location ); endif; ?></dd></div><?php endif; ?>
 				<?php if ( $difficulty ) : ?><div><dt><?php esc_html_e( 'Obtížnost', 'fresh-event' ); ?></dt><dd><?php echo esc_html( $difficulty ); ?></dd></div><?php endif; ?>
 				<?php if ( $distance ) : ?><div><dt><?php esc_html_e( 'Trasa', 'fresh-event' ); ?></dt><dd><?php echo esc_html( $distance ); ?></dd></div><?php endif; ?>
