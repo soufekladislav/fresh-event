@@ -17,7 +17,7 @@ final class Fresh_Event_Helpers {
         $uid=$user_id ?: get_current_user_id();
         if (!$uid || !get_userdata($uid)) return false;
         if (user_can($uid,'manage_woocommerce')) return true;
-        if (class_exists('ARC_Access')) return ARC_Access::member($uid) && ARC_Profile::visibility($uid)!=='private';
+        if (class_exists('ARC_Access')) return ARC_Access::member($uid);
         return true;
     }
 
