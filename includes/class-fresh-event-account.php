@@ -75,7 +75,10 @@ final class Fresh_Event_Account {
 			wc_add_notice( __( 'Vyplňte název i krátký popis organizátora.', 'fresh-event' ), 'error' );
 			return;
 		}
-		$postarr = array(
+        if ( $recurrence === 'weekly' && ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $repeat_until ) || $repeat_until < substr( $start, 0, 10 ) ) ) {
+            wc_add_notice( 'Zadejte platné datum konce opakování.', 'error' ); return;
+        }
+        $postarr = array(
 			'post_type'    => Fresh_Event_Organizers::POST_TYPE,
 			'post_status'  => 'publish',
 			'post_title'   => $name,
@@ -133,7 +136,7 @@ final class Fresh_Event_Account {
 			wc_add_notice( __( 'Tento event nemůžete upravit.', 'fresh-event' ), 'error' );
 			return;
 		}
-		if ($event_id && !current_user_can('manage_woocommerce') && !in_array(get_post_status($event_id),['draft','pending'],true)) {wc_add_notice('Publikovaný event může upravit pouze administrátor.','error');return;}
+		if ($event_id && !current_user_can('manage_woocommerce') && !in_array(get_post_status($event_id),['draft','pending'],true) && !(get_post_status($event_id)==='publish' && Fresh_Event_Community::mode($event_id)!=='paid')) {wc_add_notice('Publikovaný placený event může upravit pouze administrátor.','error');return;}
 		$user = wp_get_current_user();
 
 		$title            = isset( $_POST['event_title'] ) ? sanitize_text_field( wp_unslash( $_POST['event_title'] ) ) : '';
@@ -145,8 +148,19 @@ final class Fresh_Event_Account {
 		$end              = isset( $_POST['event_end'] ) ? Fresh_Event_Helpers::local_datetime_to_mysql( wp_unslash( $_POST['event_end'] ) ) : '';
 		$registration_end = isset( $_POST['event_registration_end'] ) ? Fresh_Event_Helpers::local_datetime_to_mysql( wp_unslash( $_POST['event_registration_end'] ) ) : '';
 		$capacity         = isset( $_POST['event_capacity'] ) ? absint( $_POST['event_capacity'] ) : 0;
-		$is_free          = isset( $_POST['event_free'] );
-		$price            = $is_free ? 0 : max( 0, (float) wc_format_decimal( isset( $_POST['event_price'] ) ? wp_unslash( $_POST['event_price'] ) : 0 ) );
+        $is_free = isset( $_POST['event_kind'] ) ? $_POST['event_kind'] === 'free' : isset( $_POST['event_free'] );
+        $mode = $is_free ? ( isset( $_POST['event_participation'] ) && $_POST['event_participation'] === 'public' ? 'public' : 'registration' ) : 'paid';
+        $old_mode = $event_id ? Fresh_Event_Community::mode( $event_id ) : '';
+        $old_state = $event_id ? Fresh_Event_Community::state( $event_id ) : 'confirmed';
+        if ( $event_id && get_post_status( $event_id ) === 'publish' && !current_user_can( 'manage_woocommerce' ) && $mode !== $old_mode ) {
+            wc_add_notice( 'U již zveřejněné akce nelze měnit režim účasti. Kontaktujte administrátora.', 'error' ); return;
+        }
+        $state = $is_free && isset( $_POST['event_interest'] ) ? 'interest' : ( $old_state === 'cancelled' ? 'cancelled' : 'confirmed' );
+        $min_interested = max( 1, absint( $_POST['event_min_interested'] ?? 4 ) );
+        $recurrence = isset( $_POST['event_recurrence'] ) && $_POST['event_recurrence'] === 'weekly' ? 'weekly' : '';
+        $repeat_until = sanitize_text_field( wp_unslash( $_POST['event_repeat_until'] ?? '' ) );
+        $repeat_exceptions = sanitize_text_field( wp_unslash( $_POST['event_repeat_exceptions'] ?? '' ) );
+        $price = $is_free ? 0 : max( 0, (float) wc_format_decimal( isset( $_POST['event_price'] ) ? wp_unslash( $_POST['event_price'] ) : 0 ) );
 		$profile_id       = isset( $_POST['event_organizer_profile_id'] ) ? absint( $_POST['event_organizer_profile_id'] ) : 0;
 		$category_id        = isset( $_POST['event_category'] ) ? absint( $_POST['event_category'] ) : 0;
 		$new_category_name  = isset( $_POST['event_new_category'] ) ? sanitize_text_field( wp_unslash( $_POST['event_new_category'] ) ) : '';
@@ -163,11 +177,21 @@ final class Fresh_Event_Account {
 
 		$allowed_categories = array_map( 'absint', array_keys( Fresh_Event_Helpers::event_category_options() ) );
 
-		if ( '' === $title || '' === $short_description || '' === $description || '' === $location || '' === $start || $capacity < 1 ) {
-			wc_add_notice( __( 'Vyplňte název, krátký popis, propozice, místo, začátek eventu a kapacitu.', 'fresh-event' ), 'error' );
+		if ( '' === $title || '' === $short_description || '' === $description || '' === $location || '' === $start ) {
+			wc_add_notice( __( 'Vyplňte název, krátký popis, propozice, místo a začátek eventu.', 'fresh-event' ), 'error' );
 			return;
 		}
-		if ( ! Fresh_Event_Organizers::can_manage( $profile_id, $user_id ) || (int)get_post_field('post_author',$profile_id)!==($event_id ? (int)get_post_field('post_author',$event_id) : $user_id) ) {
+        if ( ! $profile_id ) {
+            // First community event: automatically create a personal organizer card.
+            $profile_id = wp_insert_post( array(
+                'post_type' => Fresh_Event_Organizers::POST_TYPE, 'post_status' => 'publish',
+                'post_author' => $user_id,
+                'post_title' => $user->display_name ?: $user->user_login,
+                'post_excerpt' => 'Člen komunity Adrenaline Race',
+            ), true );
+            if ( is_wp_error( $profile_id ) ) { wc_add_notice( 'Profil organizátora se nepodařilo vytvořit.', 'error' ); return; }
+        }
+        if ( ! Fresh_Event_Organizers::can_manage( $profile_id, $user_id ) || (int)get_post_field('post_author',$profile_id)!==($event_id ? (int)get_post_field('post_author',$event_id) : $user_id) ) {
 			wc_add_notice( __( 'Vyberte platný profil organizátora.', 'fresh-event' ), 'error' );
 			return;
 		}
@@ -185,7 +209,7 @@ final class Fresh_Event_Account {
 			'post_title'   => $title,
 			'post_excerpt' => $short_description,
 			'post_content' => $description,
-			'post_status'  => $event_id && current_user_can('manage_woocommerce') && get_post_status($event_id)==='publish' ? 'publish' : (($_POST['fresh_event_submit_event']??'')==='review' ? 'pending' : 'draft'),
+			'post_status'  => $is_free && ( ! $event_id || $old_mode !== 'paid' || current_user_can('manage_woocommerce') ) ? 'publish' : ( $event_id && current_user_can('manage_woocommerce') && get_post_status($event_id)==='publish' ? 'publish' : (($_POST['fresh_event_submit_event']??'')==='review' ? 'pending' : 'draft') ),
 			'post_author'  => $event_id ? (int)get_post_field('post_author',$event_id) : $user_id,
 		);
 		if ( $event_id ) {
@@ -206,11 +230,18 @@ final class Fresh_Event_Account {
 		$product->set_regular_price( wc_format_decimal( $price ) );
 		$product->set_price( wc_format_decimal( $price ) );
 		$product->set_virtual( true );
-		$product->set_manage_stock( true );
+        $product->set_manage_stock( $mode !== 'public' && $capacity > 0 );
+        if ( $mode === 'public' || $capacity === 0 ) { $product->set_stock_status( 'instock' ); }
 		$product->set_catalog_visibility( 'visible' );
 		$product->save();
 
-		update_post_meta( $event_id, '_fresh_event_enabled', 'yes' );
+        update_post_meta( $event_id, '_fresh_event_enabled', 'yes' );
+        update_post_meta( $event_id, '_fresh_event_participation', $mode );
+        update_post_meta( $event_id, '_fresh_event_state', $state );
+        update_post_meta( $event_id, '_fresh_event_min_interested', $min_interested );
+        update_post_meta( $event_id, '_fresh_event_recurrence', $recurrence );
+        update_post_meta( $event_id, '_fresh_event_repeat_until', $recurrence === 'weekly' ? $repeat_until : '' );
+        update_post_meta( $event_id, '_fresh_event_repeat_exceptions', implode( ',', array_filter( array_map( 'trim', explode( ',', $repeat_exceptions ) ), static function( $d ) { return (bool) preg_match( '/^\d{4}-\d{2}-\d{2}$/', $d ); } ) ) );
 		update_post_meta( $event_id, '_fresh_event_organizer_id', (int)get_post_field('post_author',$event_id) );
 		update_post_meta( $event_id, '_fresh_event_organizer_profile_id', $profile_id );
 		update_post_meta( $event_id, '_fresh_event_start', $start );
@@ -229,7 +260,9 @@ final class Fresh_Event_Account {
 
 		self::handle_upload( 'event_featured_image', $event_id, true );
 		self::handle_upload( 'event_ticket_template', $event_id, false );
-		self::handle_gallery_uploads( $event_id );
+        self::handle_gallery_uploads( $event_id );
+        Fresh_Event_Community::notify_state( $event_id, $old_state, $state );
+        Fresh_Event_Recurrence::sync( $event_id );
 
 		if (!in_array('fresh_event_organizer',(array)$user->roles,true) && !user_can($user,'manage_woocommerce'))$user->add_role('fresh_event_organizer');
         if(get_post_status($event_id)==='pending')do_action('fresh_event_submitted',$event_id,$user_id);
@@ -326,6 +359,7 @@ final class Fresh_Event_Account {
 				'author'         => get_current_user_id(),
 				'meta_key'       => '_fresh_event_enabled',
 				'meta_value'     => 'yes',
+                'meta_query' => array( array( 'key' => '_fresh_event_series_parent', 'compare' => 'NOT EXISTS' ) ),
 				'orderby'        => 'date',
 				'order'          => 'DESC',
 			)
@@ -347,7 +381,7 @@ final class Fresh_Event_Account {
 			$profile_id  = Fresh_Event_Organizers::get_event_profile_id( $event->ID );
 			$event_title = esc_html( $event->post_title ) . ( $profile_id ? '<small class="fresh-event-row-organizer">' . esc_html( get_the_title( $profile_id ) ) . '</small>' : '' );
 			$actions    = '<a href="' . esc_url( add_query_arg( array( 'event_action' => 'edit', 'event_id' => $event->ID ), $base ) ) . '">' . esc_html__( 'Upravit', 'fresh-event' ) . '</a> · <a href="' . esc_url( add_query_arg( array( 'event_action' => 'attendees', 'event_id' => $event->ID ), $base ) ) . '">' . esc_html__( 'Účastníci', 'fresh-event' ) . '</a>';
-			echo '<tr><td data-title="Event">' . wp_kses_post( $event_title ) . '</td><td data-title="Termín">' . esc_html( Fresh_Event_Helpers::format_datetime( (string) get_post_meta( $event->ID, '_fresh_event_start', true ) ) ) . '</td><td data-title="Kapacita">' . esc_html( ( $capacity - $available ) . ' / ' . $capacity ) . '</td><td data-title="Finance">' . wp_kses_post( $finance_html ) . '</td><td data-title="Stav">' . esc_html( $status ) . '</td><td data-title="Akce">' . wp_kses_post( $actions ) . '</td></tr>';
+			echo '<tr><td data-title="Event">' . wp_kses_post( $event_title ) . '</td><td data-title="Termín">' . esc_html( Fresh_Event_Helpers::format_datetime( (string) get_post_meta( $event->ID, '_fresh_event_start', true ) ) ) . '</td><td data-title="Kapacita">' . esc_html( $capacity ? ( $capacity - $available ) . ' / ' . $capacity : 'bez omezení' ) . '</td><td data-title="Finance">' . wp_kses_post( $finance_html ) . '</td><td data-title="Stav">' . esc_html( $status ) . '</td><td data-title="Akce">' . wp_kses_post( $actions ) . '</td></tr>';
 		}
 		echo '</tbody></table></div>';
 		if ( class_exists( 'Fresh_Event_Payouts' ) ) { Fresh_Event_Payouts::render_account(); }
@@ -410,16 +444,12 @@ final class Fresh_Event_Account {
 	}
 
 	private static function render_event_form( int $event_id ): void {
-        if (!Fresh_Event_Helpers::may_submit() || ($event_id && !current_user_can('manage_woocommerce') && !in_array(get_post_status($event_id),['draft','pending'],true))) {echo '<p>Úpravy této události provádí administrátor.</p>';return;}
+        if (!Fresh_Event_Helpers::may_submit() || ($event_id && !current_user_can('manage_woocommerce') && !in_array(get_post_status($event_id),['draft','pending'],true) && !(get_post_status($event_id)==='publish' && Fresh_Event_Community::mode($event_id)!=='paid'))) {echo '<p>Úpravy této události provádí administrátor.</p>';return;}
 		$post       = $event_id ? get_post( $event_id ) : null;
 		$product    = $event_id ? wc_get_product( $event_id ) : null;
 		$profiles   = Fresh_Event_Organizers::get_for_user( get_current_user_id() );
 		$categories = Fresh_Event_Helpers::event_category_options();
-		if ( ! $profiles ) {
-			echo '<div class="woocommerce-info">' . esc_html__( 'Než vložíte první event, vytvořte si profil organizátora.', 'fresh-event' ) . '</div>';
-			self::render_organizer_profiles();
-			return;
-		}
+
 		$current_categories = $event_id ? wp_get_object_terms( $event_id, 'product_cat', array( 'fields' => 'ids' ) ) : array();
 		$template_id = $event_id ? (int) get_post_meta( $event_id, '_fresh_event_ticket_template_id', true ) : 0;
 		$profile_id  = $event_id ? Fresh_Event_Organizers::get_event_profile_id( $event_id ) : 0;
@@ -429,19 +459,23 @@ final class Fresh_Event_Account {
 		<form class="fresh-event-form" method="post" enctype="multipart/form-data">
 			<?php wp_nonce_field( 'fresh_event_submit', 'fresh_event_submit_nonce' ); ?>
 			<input type="hidden" name="fresh_event_id" value="<?php echo esc_attr( $event_id ); ?>">
-			<h3><?php echo esc_html( $event_id ? __( 'Upravit event', 'fresh-event' ) : __( 'Nový event', 'fresh-event' ) ); ?></h3>
+            <h3><?php echo esc_html( $event_id ? __( 'Upravit event', 'fresh-event' ) : __( 'Nový event', 'fresh-event' ) ); ?></h3>
+            <p class="form-row"><label>Typ akce</label><select name="event_kind" id="fe-event-kind"><option value="free" <?php selected( ! $product || (float) $product->get_price() === 0.0 ); ?>>Bezplatná</option><option value="paid" <?php selected( $product && (float) $product->get_price() > 0 ); ?>>Placená</option></select></p>
+            <p class="form-row fe-free-only"><label>Účast na bezplatné akci</label><select name="event_participation" id="fe-event-participation"><option value="public" <?php selected( $event_id && Fresh_Event_Community::mode($event_id)==='public' ); ?>>Veřejná, bez přihlášení a bez omezení</option><option value="registration" <?php selected( ! $event_id || Fresh_Event_Community::mode($event_id)==='registration' ); ?>>S přihlášením účastníků</option></select></p>
+            <p class="fe-free-only"><label><input type="checkbox" name="event_interest" value="1" <?php checked( $event_id && Fresh_Event_Community::state($event_id)==='interest' ); ?>> Zjišťujeme zájem – akce proběhne po potvrzení organizátorem</label></p>
+            <p class="form-row fe-free-only"><label>Požadovaný počet zájemců</label><input type="number" min="1" name="event_min_interested" value="<?php echo esc_attr( (int) get_post_meta($event_id,'_fresh_event_min_interested',true) ?: 4 ); ?>"></p>
 			<p class="form-row form-row-wide"><label><?php esc_html_e( 'Název eventu *', 'fresh-event' ); ?></label><input type="text" name="event_title" required value="<?php echo esc_attr( $post ? $post->post_title : '' ); ?>"></p>
 			<p class="form-row form-row-wide"><label><?php esc_html_e( 'Krátký popis eventu *', 'fresh-event' ); ?></label><textarea name="event_short_description" rows="4" maxlength="1200" required><?php echo esc_textarea( $post ? $post->post_excerpt : '' ); ?></textarea><small><?php esc_html_e( 'Uloží se jako Short description produktu WooCommerce.', 'fresh-event' ); ?></small></p>
 			<p class="form-row form-row-wide"><label><?php esc_html_e( 'Propozice eventu *', 'fresh-event' ); ?></label><textarea name="event_description" rows="10" required><?php echo esc_textarea( $post ? $post->post_content : '' ); ?></textarea><small><?php esc_html_e( 'Uloží se jako hlavní Description produktu WooCommerce.', 'fresh-event' ); ?></small></p>
 			<div class="fresh-event-grid">
-				<p class="form-row"><label><?php esc_html_e( 'Organizátor *', 'fresh-event' ); ?></label><select name="event_organizer_profile_id" required><option value="0"><?php esc_html_e( '— vyberte —', 'fresh-event' ); ?></option><?php foreach ( $profiles as $profile ) : ?><option value="<?php echo esc_attr( $profile->ID ); ?>" <?php selected( $profile_id, $profile->ID ); ?>><?php echo esc_html( $profile->post_title ); ?></option><?php endforeach; ?></select></p>
+				<p class="form-row"><label><?php esc_html_e( 'Organizátor *', 'fresh-event' ); ?></label><select name="event_organizer_profile_id"><option value="0"><?php esc_html_e( 'Můj osobní profil (vytvoří se automaticky)', 'fresh-event' ); ?></option><?php foreach ( $profiles as $profile ) : ?><option value="<?php echo esc_attr( $profile->ID ); ?>" <?php selected( $profile_id, $profile->ID ); ?>><?php echo esc_html( $profile->post_title ); ?></option><?php endforeach; ?></select></p>
 				<p class="form-row"><label><?php esc_html_e( 'Začátek *', 'fresh-event' ); ?></label><input type="datetime-local" name="event_start" required value="<?php echo esc_attr( Fresh_Event_Helpers::mysql_to_input( (string) get_post_meta( $event_id, '_fresh_event_start', true ) ) ); ?>"></p>
 				<p class="form-row"><label><?php esc_html_e( 'Konec', 'fresh-event' ); ?></label><input type="datetime-local" name="event_end" value="<?php echo esc_attr( Fresh_Event_Helpers::mysql_to_input( (string) get_post_meta( $event_id, '_fresh_event_end', true ) ) ); ?>"></p>
 				<p class="form-row"><label><?php esc_html_e( 'Konec registrace', 'fresh-event' ); ?></label><input type="datetime-local" name="event_registration_end" value="<?php echo esc_attr( Fresh_Event_Helpers::mysql_to_input( (string) get_post_meta( $event_id, '_fresh_event_registration_end', true ) ) ); ?>"></p>
 				<p class="form-row"><label><?php esc_html_e( 'Místo *', 'fresh-event' ); ?></label><input type="text" name="event_location" required value="<?php echo esc_attr( (string) get_post_meta( $event_id, '_fresh_event_location', true ) ); ?>"></p>
 				<p class="form-row"><label><?php esc_html_e( 'Odkaz na mapu', 'fresh-event' ); ?></label><input type="url" name="event_map_url" value="<?php echo esc_attr( (string) get_post_meta( $event_id, '_fresh_event_map_url', true ) ); ?>" placeholder="https://maps.google.com/..."></p>
-				<p class="form-row"><label><?php esc_html_e( 'Kapacita *', 'fresh-event' ); ?></label><input type="number" name="event_capacity" required min="1" value="<?php echo esc_attr( (string) ( get_post_meta( $event_id, '_fresh_event_capacity', true ) ?: 1 ) ); ?>"></p>
-				<p class="form-row"><label><?php esc_html_e( 'Cena startovného', 'fresh-event' ); ?></label><input type="number" name="event_price" min="0" step="0.01" value="<?php echo esc_attr( $product ? $product->get_regular_price() : '' ); ?>"><label class="fresh-event-check"><input type="checkbox" name="event_free" value="1" <?php checked( $product && 0.0 === (float) $product->get_price() ); ?>> <?php esc_html_e( 'Event je zdarma', 'fresh-event' ); ?></label></p>
+				<p class="form-row fe-registered-only"><label>Limit účastníků (0 = bez limitu)</label><input type="number" name="event_capacity" min="0" value="<?php echo esc_attr( (string) get_post_meta( $event_id, '_fresh_event_capacity', true ) ); ?>"></p>
+				<p class="form-row fe-paid-only"><label>Cena startovného *</label><input type="number" name="event_price" min="0" step="0.01" value="<?php echo esc_attr( $product ? $product->get_regular_price() : '' ); ?>"></p>
 				<p class="form-row"><label><?php esc_html_e( 'Kategorie eventu *', 'fresh-event' ); ?></label><select name="event_category"><option value="0"><?php esc_html_e( '— vyberte —', 'fresh-event' ); ?></option><?php foreach ( $categories as $category_id => $category_name ) : ?><option value="<?php echo esc_attr( $category_id ); ?>" <?php selected( in_array( (int) $category_id, $current_categories, true ) ); ?>><?php echo esc_html( $category_name ); ?></option><?php endforeach; ?></select><?php if ( ! $categories ) : ?><small class="fresh-event-error"><?php esc_html_e( 'Administrátor nejprve musí v nastavení Fresh Event vybrat kořenovou kategorii.', 'fresh-event' ); ?></small><?php endif; ?></p>
 				<p class="form-row">
 					<label><?php esc_html_e( 'Nebo zadejte název nové kategorie', 'fresh-event' ); ?></label>
@@ -451,15 +485,18 @@ final class Fresh_Event_Account {
 				<p class="form-row"><label><?php esc_html_e( 'Obtížnost', 'fresh-event' ); ?></label><input type="text" name="event_difficulty" value="<?php echo esc_attr( (string) get_post_meta( $event_id, '_fresh_event_difficulty', true ) ); ?>"></p>
 				<p class="form-row"><label><?php esc_html_e( 'Délka / trasa', 'fresh-event' ); ?></label><input type="text" name="event_distance" value="<?php echo esc_attr( (string) get_post_meta( $event_id, '_fresh_event_distance', true ) ); ?>"></p>
 				<p class="form-row"><label><?php esc_html_e( 'Převýšení', 'fresh-event' ); ?></label><input type="text" name="event_elevation" value="<?php echo esc_attr( (string) get_post_meta( $event_id, '_fresh_event_elevation', true ) ); ?>"></p>
-				<p class="form-row"><label><?php esc_html_e( 'Text tlačítka', 'fresh-event' ); ?></label><input type="text" name="event_button_label" value="<?php echo esc_attr( (string) ( get_post_meta( $event_id, '_fresh_event_button_label', true ) ?: __( 'Registrovat se', 'fresh-event' ) ) ); ?>"></p>
+                <p class="form-row"><label>Opakování</label><select name="event_recurrence"><option value="">Jednorázová akce</option><option value="weekly" <?php selected( get_post_meta($event_id,'_fresh_event_recurrence',true),'weekly' ); ?>>Každý týden</option></select></p>
+                <p class="form-row"><label>Opakovat do (včetně)</label><input type="date" name="event_repeat_until" value="<?php echo esc_attr((string)get_post_meta($event_id,'_fresh_event_repeat_until',true)); ?>"></p>
+                <p class="form-row"><label>Vynechané termíny (YYYY-MM-DD, oddělené čárkou)</label><input type="text" name="event_repeat_exceptions" value="<?php echo esc_attr((string)get_post_meta($event_id,'_fresh_event_repeat_exceptions',true)); ?>"></p>
+                <p class="form-row"><label><?php esc_html_e( 'Text tlačítka', 'fresh-event' ); ?></label><input type="text" name="event_button_label" value="<?php echo esc_attr( (string) ( get_post_meta( $event_id, '_fresh_event_button_label', true ) ?: __( 'Registrovat se', 'fresh-event' ) ) ); ?>"></p>
 			</div>
 			<p class="form-row"><label><?php esc_html_e( 'Hlavní obrázek eventu / produktu', 'fresh-event' ); ?></label><input type="file" name="event_featured_image" accept="image/jpeg,image/png,image/webp"><?php if ( $event_id && has_post_thumbnail( $event_id ) ) : ?><span class="fresh-event-current-image"><?php echo get_the_post_thumbnail( $event_id, 'thumbnail' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span><?php endif; ?></p>
 			<p class="form-row"><label><?php esc_html_e( 'Další obrázky eventu / galerie produktu', 'fresh-event' ); ?></label><input type="file" name="event_gallery[]" accept="image/jpeg,image/png,image/webp" multiple><small><?php esc_html_e( 'Můžete označit a nahrát několik obrázků najednou.', 'fresh-event' ); ?></small></p>
 			<?php if ( $gallery_ids ) : ?><div class="fresh-event-gallery-manager"><?php foreach ( $gallery_ids as $gallery_id ) : ?><label><?php echo wp_get_attachment_image( $gallery_id, 'thumbnail' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span><input type="checkbox" name="event_gallery_remove[]" value="<?php echo esc_attr( $gallery_id ); ?>"> <?php esc_html_e( 'Odebrat', 'fresh-event' ); ?></span></label><?php endforeach; ?></div><?php endif; ?>
 			<p class="form-row"><label><?php esc_html_e( 'Podklad ticketu', 'fresh-event' ); ?></label><input type="file" name="event_ticket_template" accept="image/jpeg,image/png,image/webp"><?php if ( $template_id ) : ?> <a href="<?php echo esc_url( wp_get_attachment_url( $template_id ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Aktuální podklad', 'fresh-event' ); ?></a><?php endif; ?></p>
 			<p><label class="fresh-event-check"><input type="checkbox" name="event_public_start_list" value="1" <?php checked( get_post_meta( $event_id, '_fresh_event_public_start_list', true ), 'yes' ); ?>> <?php esc_html_e( 'Povolit veřejnou startovní listinu (jméno a tým)', 'fresh-event' ); ?></label></p>
-			<p class="fresh-event-note"><?php esc_html_e( 'Po uložení bude event odeslán administrátorovi ke schválení. Výši provize nastaví administrátor podle dohody.', 'fresh-event' ); ?></p>
-			<button class="button" type="submit" name="fresh_event_submit_event" value="draft" <?php disabled( ! $categories ); ?>>Uložit koncept</button> <button class="button alt" type="submit" name="fresh_event_submit_event" value="review" <?php disabled( ! $categories ); ?>>Odeslat ke schválení</button>
+			<p class="fresh-event-note">Bezplatná akce bude publikována ihned. Placený event se uloží jako koncept nebo odešle ke schválení administrátorovi.</p>
+			<button class="button" type="submit" name="fresh_event_submit_event" value="draft" <?php disabled( ! $categories ); ?>>Uložit / zveřejnit bezplatnou akci</button> <button class="button alt" type="submit" name="fresh_event_submit_event" value="review" <?php disabled( ! $categories ); ?>>Odeslat placenou ke schválení</button>
 		</form>
 		<?php
 	}
