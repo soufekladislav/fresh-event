@@ -1,7 +1,7 @@
 {
   "slug": "fresh-event",
-  "version": "0.3.4",
-  "package": "https://www.freshcrackers.cz/wp-content/uploads/fresh-crackers/fresh-event/fresh-event-0.3.4.zip",
-  "sha256": "70fe7108c83eaf34e03ce41143ab9904e2feda6058bedb9bca24c7cc62448132",
-  "changelog": "Přehledné termíny s dnem v týdnu, vícedenní akce, lokality, kategorie a veřejný komunitní profil organizátora."
+  "version": "0.3.5",
+  "package": "https://www.freshcrackers.cz/wp-content/uploads/fresh-crackers/fresh-event/fresh-event-0.3.5.zip",
+  "sha256": "a30c61a64b9184e899fa56d5896f0d3fbd573206d4c557d0ce7e833e16f3825f",
+  "changelog": "Oprava kategorií a filtrování eventů, registrace a počty účastníků místo skladu v detailu, komunitní profil, galerie a validace termínů."
 }

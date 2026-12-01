@@ -48,7 +48,7 @@ final class Fresh_Event_Product {
 			<h3><?php esc_html_e( 'Informace o eventu', 'fresh-event' ); ?></h3>
 			<dl>
 				<?php if ( $start ) : ?><div><dt><?php esc_html_e( 'Začátek', 'fresh-event' ); ?></dt><dd><?php echo esc_html( self::readable_start( $start ) ); ?></dd></div><?php endif; ?>
-				<?php if ( $end ) : ?><div><dt><?php esc_html_e( 'Konec', 'fresh-event' ); ?></dt><dd><?php echo esc_html( self::readable_start( $end ) ); ?></dd></div><?php endif; ?>
+				<?php if ( $end && ( ! $start || strcmp( $end, $start ) >= 0 ) ) : ?><div><dt><?php esc_html_e( 'Konec', 'fresh-event' ); ?></dt><dd><?php echo esc_html( self::readable_start( $end ) ); ?></dd></div><?php endif; ?>
 				<?php if ( $location ) : ?><div><dt><?php esc_html_e( 'Místo', 'fresh-event' ); ?></dt><dd><?php if ( $map_url ) : ?><a href="<?php echo esc_url( $map_url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $location ); ?></a><?php else : echo esc_html( $location ); endif; ?></dd></div><?php endif; ?>
 				<?php if ( $difficulty ) : ?><div><dt><?php esc_html_e( 'Obtížnost', 'fresh-event' ); ?></dt><dd><?php echo esc_html( $difficulty ); ?></dd></div><?php endif; ?>
 				<?php if ( $distance ) : ?><div><dt><?php esc_html_e( 'Trasa', 'fresh-event' ); ?></dt><dd><?php echo esc_html( $distance ); ?></dd></div><?php endif; ?>
@@ -158,7 +158,7 @@ final class Fresh_Event_Product {
     }
 
     public static function events_shortcode( array $atts ): string {
-        $atts = shortcode_atts( array( 'limit' => 12, 'category' => '' ), $atts, 'fresh_events' );
+        $atts = shortcode_atts( array( 'limit' => 12, 'category' => '', 'q' => '', 'day' => '' ), $atts, 'fresh_events' );
         $query_args = array(
             'post_type'      => 'product',
             'post_status'    => 'publish',
@@ -208,7 +208,70 @@ final class Fresh_Event_Product {
             }
         }
 
+        $day = sanitize_text_field( (string) $atts['day'] );
+        if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $day ) ) {
+            $from = $day . ' 00:00:00';
+            $until = $day . ' 23:59:59';
+            $query_args['meta_query'][] = array(
+                'relation' => 'OR',
+                array(
+                    'key' => '_fresh_event_start',
+                    'value' => array( $from, $until ),
+                    'compare' => 'BETWEEN',
+                    'type' => 'DATETIME',
+                ),
+                array(
+                    'relation' => 'AND',
+                    array(
+                        'key' => '_fresh_event_start',
+                        'value' => $from,
+                        'compare' => '<',
+                        'type' => 'DATETIME',
+                    ),
+                    array(
+                        'key' => '_fresh_event_end',
+                        'value' => $from,
+                        'compare' => '>=',
+                        'type' => 'DATETIME',
+                    ),
+                ),
+            );
+        }
+
+        $search = trim( sanitize_text_field( (string) $atts['q'] ) );
+        $search_filter = null;
+        if ( $search !== '' ) {
+            // Search title, description, place and WP organizer name without altering
+            // any other WordPress query. The filter is detached after this query.
+            $search_filter = static function ( $sql, $wp_query ) use ( $search ) {
+                if ( $wp_query->get( 'fe_browser_search' ) !== $search ) {
+                    return $sql;
+                }
+                global $wpdb;
+                $like = '%' . $wpdb->esc_like( $search ) . '%';
+                return $sql . $wpdb->prepare(
+                    " AND (
+                        {$wpdb->posts}.post_title LIKE %s OR
+                        {$wpdb->posts}.post_excerpt LIKE %s OR
+                        {$wpdb->posts}.post_content LIKE %s OR
+                        EXISTS (SELECT 1 FROM {$wpdb->postmeta} fe_l
+                            WHERE fe_l.post_id={$wpdb->posts}.ID
+                            AND fe_l.meta_key='_fresh_event_location'
+                            AND fe_l.meta_value LIKE %s) OR
+                        EXISTS (SELECT 1 FROM {$wpdb->users} fe_u
+                            WHERE fe_u.ID={$wpdb->posts}.post_author
+                            AND fe_u.display_name LIKE %s)
+                    ) ",
+                    $like, $like, $like, $like, $like
+                );
+            };
+            $query_args['fe_browser_search'] = $search;
+            add_filter( 'posts_search', $search_filter, 10, 2 );
+        }
         $query = new WP_Query( $query_args );
+        if ( $search_filter ) {
+            remove_filter( 'posts_search', $search_filter, 10 );
+        }
         ob_start();
         echo '<div class="fresh-events-grid" data-fe-event-list>';
         if ( ! $query->have_posts() ) {
