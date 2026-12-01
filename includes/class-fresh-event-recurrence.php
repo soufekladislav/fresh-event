@@ -77,7 +77,7 @@ final class Fresh_Event_Recurrence {
                 'fields' => 'ids', 'posts_per_page' => 1,
                 'meta_query' => array(
                     array( 'key' => '_fresh_event_series_parent', 'value' => $parent_id, 'type' => 'NUMERIC' ),
-                    array( 'key' => '_fresh_event_start', 'value' => $date ),
+                    array( 'key' => '_fresh_event_occurrence_key', 'value' => $date ),
                 ),
             ) );
             if ( $existing ) { continue; }
@@ -100,6 +100,7 @@ final class Fresh_Event_Recurrence {
                 update_post_meta( $post_id, $meta_key, maybe_unserialize( $values[0] ) );
             }
             update_post_meta( $post_id, '_fresh_event_series_parent', $parent_id );
+            update_post_meta( $post_id, '_fresh_event_occurrence_key', $date );
             update_post_meta( $post_id, '_fresh_event_start', $date );
             if ( $duration ) {
                 update_post_meta( $post_id, '_fresh_event_end', $cursor->modify( '+' . $duration . ' seconds' )->format( 'Y-m-d H:i:s' ) );
