@@ -1,7 +1,7 @@
 {
   "slug": "fresh-event",
-  "version": "0.3.2",
-  "package": "https://www.freshcrackers.cz/wp-content/uploads/fresh-crackers/fresh-event/fresh-event-0.3.2.zip",
-  "sha256": "c0035ca57be4f7f3d0f3e1dafd1fcc2987f406d19db66e43c461d9544d6c1635",
-  "changelog": "Archiv historických WooCommerce událostí v samostatné administraci, filtry proběhlých a neaktuálních eventů bez odvozování data z publikování."
+  "version": "0.3.3",
+  "package": "https://www.freshcrackers.cz/wp-content/uploads/fresh-crackers/fresh-event/fresh-event-0.3.3.zip",
+  "sha256": "d98f003eba561cb639b77dd9470fcdc0c6cd93d85df95bcace4f2bfe4393e8a5",
+  "changelog": "Oprava responzivního zobrazení přehledu eventů v Elementor archivech a správné načítání stylů na produktových kategoriích."
 }
