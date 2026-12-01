@@ -27,19 +27,6 @@ final class Fresh_Event_Admin_Overview {
             'fresh-event-events', 'Nastavení', 'Nastavení',
             'manage_woocommerce', 'fresh-event-settings', array( 'Fresh_Event_Admin', 'render_settings_page' )
         );
-        add_submenu_page(
-            'fresh-event-events', 'Nová událost', 'Nová událost',
-            'manage_woocommerce', 'fresh-event-create', array( __CLASS__, 'redirect_new' )
-        );
-    }
-
-    public static function redirect_new(): void {
-        if ( ! current_user_can( 'manage_woocommerce' ) ) {
-            wp_die( esc_html__( 'Nemáte oprávnění.', 'fresh-event' ) );
-        }
-        // A WooCommerce product remains the canonical event record.
-        wp_safe_redirect( admin_url( 'post-new.php?post_type=product&fresh_event_new=1' ) );
-        exit;
     }
 
     private static function param( string $name, string $fallback = '' ): string {
@@ -191,6 +178,8 @@ final class Fresh_Event_Admin_Overview {
                 $view = get_permalink( $id );
                 $attendees = add_query_arg( array( 'page'=>'fresh-event-attendees', 'event_id'=>$id ), admin_url( 'admin.php' ) );
                 $pill_class = $state === 'cancelled' ? 'fe-cancelled' : ( $state === 'interest' ? 'fe-warning' : '' );
+                $status_label = array( 'publish' => 'Publikováno', 'pending' => 'Ke schválení', 'draft' => 'Koncept', 'private' => 'Soukromé', 'future' => 'Naplánováno' );
+                $display_status = $state === 'interest' ? 'Zjišťujeme zájem' : ( $state === 'cancelled' ? 'Zrušeno' : ( $status_label[ get_post_status( $id ) ] ?? 'Potvrzeno' ) );
                 ?>
                 <tr>
                     <td class="fe-event-title"><strong><a href="<?php echo esc_url( $edit ); ?>"><?php echo esc_html( get_the_title() ); ?></a></strong>
@@ -200,7 +189,7 @@ final class Fresh_Event_Admin_Overview {
                     <td><?php echo $location ? esc_html( $location ) : '—'; ?></td>
                     <td><?php echo $organizer ? esc_html( get_the_title( $organizer ) ) : esc_html( get_the_author() ); ?></td>
                     <td><?php echo esc_html( self::event_label( $id ) ); ?></td>
-                    <td><span class="fe-event-pill <?php echo esc_attr( $pill_class ); ?>"><?php echo esc_html( $state === 'interest' ? 'Zjišťujeme zájem' : ( $state === 'cancelled' ? 'Zrušeno' : get_post_status( $id ) ) ); ?></span></td>
+                    <td><span class="fe-event-pill <?php echo esc_attr( $pill_class ); ?>"><?php echo esc_html( $display_status ); ?></span></td>
                     <td><?php echo esc_html( $price ); ?></td>
                     <td class="fe-actions">
                         <?php if ( $edit ) : ?><a href="<?php echo esc_url( $edit ); ?>">Upravit</a><?php endif; ?>
