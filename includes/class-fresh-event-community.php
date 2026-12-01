@@ -173,7 +173,7 @@ final class Fresh_Event_Community {
             $id = absint( $_GET['fe_verify'] );
             $email = sanitize_email( wp_unslash( $_GET['email'] ) );
             $token = sanitize_text_field( wp_unslash( $_GET['token'] ) );
-            $cutoff = wp_date( 'Y-m-d H:i:s', current_time( 'timestamp' ) - 72 * HOUR_IN_SECONDS );
+            $cutoff = current_datetime()->modify( '-72 hours' )->format( 'Y-m-d H:i:s' );
             $updated = $wpdb->query( $wpdb->prepare(
                 'UPDATE ' . self::table() . " SET status='verified',verified_at=%s WHERE event_id=%d AND email=%s AND token_hash=%s AND status='pending' AND created_at >= %s",
                 current_time( 'mysql' ), $id, $email, hash( 'sha256', $token ), $cutoff
@@ -234,6 +234,17 @@ final class Fresh_Event_Community {
                 : "Organizátor akci zrušil. Na místo setkání prosím nechoďte.\n\n";
             $unsub = add_query_arg( array( 'fe_unsubscribe' => $row->id, 'signature' => self::signature( $row ) ), home_url( '/' ) );
             wp_mail( $row->email, $subject, $message . get_permalink( $id ) . "\n\nOdhlášení oznámení: " . $unsub );
+        }
+        // WooCommerce-registered attendees receive operational cancellation notices.
+        if ( $state === 'cancelled' ) {
+            $attendees = $wpdb->get_col( $wpdb->prepare(
+                'SELECT DISTINCT email FROM ' . $wpdb->prefix . "fresh_event_attendees WHERE event_id=%d AND status='paid'",
+                $id
+            ) );
+            foreach ( $attendees as $email ) {
+                if ( ! is_email( $email ) || isset( $sent[ $email ] ) ) { continue; }
+                wp_mail( $email, 'Akce byla zrušena: ' . get_the_title( $id ), "Organizátor akci zrušil. Případné vrácení platby se řeší samostatně podle podmínek organizátora.\n\n" . get_permalink( $id ) );
+            }
         }
     }
 }
