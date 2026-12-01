@@ -84,6 +84,9 @@ final class Fresh_Event_Admin {
 	}
 
     public static function invalid_date_notice(): void {
+        if ( isset( $_GET['fe_invalid_organizer'] ) && sanitize_key( wp_unslash( $_GET['fe_invalid_organizer'] ) ) === '1' ) {
+            echo '<div class="notice notice-error"><p>Organizátorem musí být aktivní člen Fresh Community. Změny Fresh Event nebyly uloženy.</p></div>';
+        }
         if ( isset( $_GET['fe_invalid_end'] ) && sanitize_key( wp_unslash( $_GET['fe_invalid_end'] ) ) === '1' ) {
             echo '<div class="notice notice-error"><p>Konec události musí být stejný nebo pozdější než začátek. Údaje Fresh Event nebyly uloženy.</p></div>';
         }
@@ -100,6 +103,20 @@ final class Fresh_Event_Admin {
 			return;
 		}
 
+        if ( isset( $_POST['fresh_event_enabled'] ) && class_exists( 'ARC_Access' ) ) {
+            $selected_user = absint( $_POST['fresh_event_organizer_id'] ?? 0 );
+            $selected_profile = absint( $_POST['fresh_event_organizer_profile_id'] ?? 0 );
+            if ( $selected_profile && Fresh_Event_Organizers::POST_TYPE === get_post_type( $selected_profile ) ) {
+                $selected_user = (int) get_post_field( 'post_author', $selected_profile );
+            }
+            if ( ! $selected_user ) { $selected_user = (int) $post->post_author; }
+            if ( ! ARC_Access::member( $selected_user ) ) {
+                add_filter( 'redirect_post_location', static function ( $url ) {
+                    return add_query_arg( 'fe_invalid_organizer', '1', $url );
+                }, 99 );
+                return;
+            }
+        }
 		$enabled = isset( $_POST['fresh_event_enabled'] ) ? 'yes' : 'no';
         if ( $enabled === 'yes' ) {
             $start = isset( $_POST['fresh_event_start'] ) ? Fresh_Event_Helpers::local_datetime_to_mysql( wp_unslash( $_POST['fresh_event_start'] ) ) : '';
