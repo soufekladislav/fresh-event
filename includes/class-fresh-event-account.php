@@ -129,6 +129,11 @@ final class Fresh_Event_Account {
 		$user_id  = get_current_user_id();
         if (!Fresh_Event_Helpers::may_submit($user_id)) {wc_add_notice('Vkládání událostí není pro tento účet povoleno.','error');return;}
 		$event_id = isset( $_POST['fresh_event_id'] ) ? absint( $_POST['fresh_event_id'] ) : 0;
+        $is_new_event = ! $event_id;
+        $event_create_key = 'fe_create_' . $user_id;
+        if ( $is_new_event && ! current_user_can( 'manage_woocommerce' ) && (int) get_transient( $event_create_key ) >= 6 ) {
+            wc_add_notice( 'Vytváříte příliš mnoho akcí. Zkuste to za hodinu.', 'error' ); return;
+        }
 		if ( $event_id && ! Fresh_Event_Helpers::can_manage_event( $event_id, $user_id ) ) {
 			wc_add_notice( __( 'Tento event nemůžete upravit.', 'fresh-event' ), 'error' );
 			return;
@@ -174,7 +179,10 @@ final class Fresh_Event_Account {
 
 		$allowed_categories = array_map( 'absint', array_keys( Fresh_Event_Helpers::event_category_options() ) );
 
-		if ( '' === $title || '' === $short_description || '' === $description || '' === $location || '' === $start ) {
+		        if ( $start && new DateTimeImmutable( $start, wp_timezone() ) < current_datetime()->modify( '-2 hours' ) ) {
+            wc_add_notice( 'Termín akce musí být v budoucnosti.', 'error' ); return;
+        }
+        if ( '' === $title || '' === $short_description || '' === $description || '' === $location || '' === $start ) {
 			wc_add_notice( __( 'Vyplňte název, krátký popis, propozice, místo a začátek eventu.', 'fresh-event' ), 'error' );
 			return;
 		}
@@ -222,6 +230,9 @@ final class Fresh_Event_Account {
 			return;
 		}
 		$event_id = (int) $saved_id;
+        if ( $is_new_event && ! current_user_can( 'manage_woocommerce' ) ) {
+            set_transient( $event_create_key, (int) get_transient( $event_create_key ) + 1, HOUR_IN_SECONDS );
+        }
 
 		$product = wc_get_product( $event_id );
 		if ( ! $product || ! is_a( $product, 'WC_Product_Simple' ) ) {
