@@ -58,7 +58,7 @@ final class Fresh_Event_Community {
         $id    = $product->get_id();
         $mode  = self::mode( $id );
         $state = self::state( $id );
-        if ( $mode !== 'public' && $state !== 'interest' && $state !== 'cancelled' ) {
+        if ( $mode === 'paid' || ( $mode !== 'public' && $state === 'confirmed' && ! Fresh_Event_Helpers::can_manage_event( $id ) ) ) {
             return;
         }
 
