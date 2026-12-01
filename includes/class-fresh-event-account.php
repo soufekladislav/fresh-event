@@ -75,9 +75,6 @@ final class Fresh_Event_Account {
 			wc_add_notice( __( 'Vyplňte název i krátký popis organizátora.', 'fresh-event' ), 'error' );
 			return;
 		}
-        if ( $recurrence === 'weekly' && ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $repeat_until ) || $repeat_until < substr( $start, 0, 10 ) ) ) {
-            wc_add_notice( 'Zadejte platné datum konce opakování.', 'error' ); return;
-        }
         $postarr = array(
 			'post_type'    => Fresh_Event_Organizers::POST_TYPE,
 			'post_status'  => 'publish',
@@ -204,6 +201,9 @@ final class Fresh_Event_Account {
 			return;
 		}
 
+        if ( $recurrence === 'weekly' && ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $repeat_until ) || $repeat_until < substr( $start, 0, 10 ) ) ) {
+            wc_add_notice( 'Zadejte platné datum konce opakování.', 'error' ); return;
+        }
 		$postarr = array(
 			'post_type'    => 'product',
 			'post_title'   => $title,
